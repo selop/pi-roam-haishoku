@@ -13,7 +13,8 @@ through its 233 patterns, press one, and the page wears it: the sidebar, the but
 - **Wear a pattern:** press it on the page or below the book. The seal 着 marks it. **Take it off** gives Pi Roam's own
   colours back.
 - It is yours alone, on all your devices, and goes with your theme: light, dark or the device's.
-- With less motion asked for by the device, the book is there at once and pages change without turning. Without WebGL the buttons below stay.
+- With less motion asked for by the device, the book is there at once and pages change without turning. Without WebGL the
+  buttons below stay.
 
 ## What the colours do
 
@@ -39,8 +40,8 @@ are drawings of our own.
 
 `theme.ts` makes a style sheet for Pi Roam's design tokens and Ultimate's from a pattern; `wearing.ts` puts it on the
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
-the book in three.js, `origin.ts` where it comes from, `leaf.ts` how a leaf bends, `pages.ts` and `motifs.ts` what is printed on it. three.js comes with
-every page's first load, as a plugin's page code can't be loaded later.
+the book in three.js, `origin.ts` where it comes from, `leaf.ts` how a leaf bends, `pages.ts` and `motifs.ts` what is
+printed on it. three.js comes with every page's first load, as a plugin's page code can't be loaded later.
 
 ## Develop
 
