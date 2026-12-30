@@ -56,6 +56,21 @@ function once<T>(name: string, make: () => Promise<T>): Promise<T> {
 const lookHere = () =>
 	getComputedStyle(document.documentElement).getPropertyValue("--u-cell") === "" ? "plain" : "ultimate";
 
+/** What `scene` is made of, from the server; asked for ahead, its picture needn't wait for it. */
+export function partsOf(ask: Ask, scene: SceneName) {
+	const look = lookHere();
+	return Promise.all([
+		once(look, async () => {
+			const shared = await ask(async (ctx) => (await ctx.get(Scenes, {})).shared({ look }, ctx));
+			return { ...shared, faces: await facesOf(shared.fonts) };
+		}),
+		once(`${look} ${scene}`, () => ask(async (ctx) => (await ctx.get(Scenes, {})).page({ look, scene }, ctx))),
+	]);
+}
+
+/** The next frame: what took long before it and what does after it hold up one each, not one together. */
+export const frame = () => new Promise(requestAnimationFrame);
+
 /** The page `scene` dressed in `colors`, `width` pixels wide. */
 export async function pictureOf(
 	ask: Ask,
@@ -64,14 +79,7 @@ export async function pictureOf(
 	scheme: Scheme,
 	width: number,
 ): Promise<HTMLCanvasElement> {
-	const look = lookHere();
-	const [{ attributes, css, faces }, markup] = await Promise.all([
-		once(look, async () => {
-			const shared = await ask(async (ctx) => (await ctx.get(Scenes, {})).shared({ look }, ctx));
-			return { ...shared, faces: await facesOf(shared.fonts) };
-		}),
-		once(`${look} ${scene}`, () => ask(async (ctx) => (await ctx.get(Scenes, {})).page({ look, scene }, ctx))),
-	]);
+	const [{ attributes, css, faces }, markup] = await partsOf(ask, scene);
 	// Safari leaves out what waits to be scrolled to (`content-visibility`), also where it is in sight.
 	// Laid out larger, not scaled: Safari leaves what is positioned behind when a picture's content is scaled.
 	const height = Math.round(width * TALL);
@@ -91,6 +99,7 @@ export async function pictureOf(
 	const image = new Image();
 	image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 	await image.decode();
+	await frame();
 	const canvas = document.createElement("canvas");
 	canvas.width = width;
 	canvas.height = height;

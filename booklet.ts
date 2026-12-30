@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
 import { type Dress, drawCover, drawPage, hexesOf, PAGE, PREVIEW, type Side, spotOf } from "./pages.ts";
-import { type Ask, pictureOf } from "./picture.ts";
+import { type Ask, frame, partsOf, pictureOf } from "./picture.ts";
 import { sceneOf } from "./scenes.ts";
 import { OPENINGS } from "./sections.ts";
 
@@ -296,7 +296,10 @@ export class Booklet {
 		}
 		this.#events.onOpening(opening);
 		this.#wake();
-		void this.#picture();
+		// The pictures are made once the book lies still (`#tidy`), as each holds up frames. What they need comes meanwhile;
+		// if it doesn't, they say so.
+		for (const pattern of this.#near())
+			partsOf(this.#events.ask, sceneOf(pattern, hexesOf(pattern).length)).catch(() => {});
 	}
 
 	/** Turns to `opening`: one leaf to the next one, a riffle of a few to one far off. */
@@ -416,6 +419,7 @@ export class Booklet {
 				const scene = sceneOf(pattern, colors.length);
 				const wide = Math.round(PREVIEW.width * SHARP);
 				pictures.set(pattern, await pictureOf(this.#events.ask, scene, colors, this.#dress.scheme, wide));
+				await frame();
 				// Dressed anew meanwhile, it is no one's; else the pages that have it are printed again.
 				if (this.#over || pictures !== this.#pictures) continue;
 				for (const [name, texture] of this.#textures) {
