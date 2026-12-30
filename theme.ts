@@ -1,0 +1,239 @@
+// A pattern's colours as the page's: which colour does what, in light and in dark, as values for Pi Roam's design tokens
+// (`--semantic-*`) and Ultimate's (`--u-*`, its look's own; without Ultimate they go nowhere). The buttons are the
+// pattern's strongest colour as printed. What is read, a word or a line of code, keeps its hue and moves in lightness until
+// it reads on every ground it stands on (WCAG AA). What says a state stays green, amber, red or blue.
+
+import { contrast, hex, inkOn, type Lch, lch, readable } from "./color.ts";
+
+export type Scheme = "light" | "dark";
+
+/** A pattern's colours by what they do on the page. */
+type Roles = {
+	/** The strongest: buttons, links, focus. */
+	readonly lead: Lch;
+	readonly leadHex: string;
+	/** The one most unlike it: the sidebar. */
+	readonly second: Lch;
+	/** The page's tint: the palest in light, the deepest in dark. */
+	readonly paper: Lch;
+	readonly ink: Lch;
+	/** All that have a hue, the strongest first: code. */
+	readonly hues: readonly Lch[];
+};
+
+/** Below this chroma a colour is a grey, a white or a black. */
+const GREY = 0.03;
+
+function rolesOf(colors: readonly string[]): Roles {
+	const all = colors.map((color) => ({ color, ...lch(color) }));
+	const byLight = all.toSorted((a, b) => b.l - a.l);
+	const byChroma = all.toSorted((a, b) => b.c - a.c);
+	const lead = byChroma[0]!;
+	const apart = (one: Lch) => 1 - Math.cos(((one.h - lead.h) * Math.PI) / 180);
+	const second = byChroma.slice(1).toSorted((a, b) => b.c * (0.35 + apart(b)) - a.c * (0.35 + apart(a)))[0] ?? lead;
+	const hues = byChroma.filter(({ c }) => c >= GREY);
+	const tinted = (sorted: typeof all) => sorted.find(({ c }) => c >= 0.012) ?? second;
+	return {
+		lead,
+		leadHex: lead.color,
+		second,
+		paper: tinted(byLight),
+		ink: tinted(byLight.toReversed()),
+		hues: hues.length > 0 ? hues : [lead],
+	};
+}
+
+type Values = Readonly<Record<string, string>>;
+
+/** What a state is said in, whatever the pattern. */
+const STATES = { success: 155, warning: 70, error: 25, amber: 60, news: 256 } as const;
+
+/** Every value on `ground`, whose words are dark in the light scheme and light in the dark one. */
+function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: Roles): Values {
+	const base = lch(ground);
+	const dark = scheme === "dark";
+	/** The ground, `by` nearer to its words. */
+	const step = (by: number) => hex({ ...base, l: base.l + (dark ? by : -by), c: base.c * (1 + by * 2) });
+	const raised = hex({ ...base, l: dark ? base.l + 0.025 : Math.min(1, base.l + 0.015), c: base.c * 0.8 });
+	const secondary = step(0.05);
+	const hover = step(0.075);
+	const grounds = [ground, raised, step(0.02), secondary, hover];
+	const reads = (color: Lch, least = 4.5) => readable(hex(color), grounds, least);
+	const words = reads({ l: dark ? 0.93 : 0.24, c: Math.min(ink.c, dark ? 0.02 : 0.045), h: ink.h }, 8);
+	const muted = reads({ l: dark ? 0.72 : 0.46, c: Math.min(base.c, 0.03), h: base.h });
+	const brand = reads(lead);
+	const state = (hue: number) => reads({ l: dark ? 0.78 : 0.5, c: 0.14, h: hue });
+	const states = {
+		success: state(STATES.success),
+		warning: state(STATES.warning),
+		error: state(STATES.error),
+		amber: state(STATES.amber),
+		news: state(STATES.news),
+	};
+	// The button is the colour as printed, unless it would vanish in the page: then a step out of it.
+	const fill = contrast(leadHex, ground) >= 1.45 ? leadHex : readable(leadHex, [ground], 1.45);
+	const label = inkOn(fill);
+	const filled = lch(fill);
+	const pressed = (by: number) => {
+		const l = filled.l + (label === "#ffffff" ? -by : by);
+		return hex({ ...filled, l });
+	};
+	/** A button that says a state shares its label's colour with the others. */
+	const said = (hue: number) => readable(hex({ l: 0.55, c: 0.16, h: hue }), [label], 4.5);
+	const line = step(dark ? 0.09 : 0.08);
+	const code = (at: number) => reads(hues[at % hues.length]!);
+	return {
+		"--u-background": ground,
+		"--u-foreground": words,
+		"--u-card": step(0.02),
+		"--u-popover": raised,
+		"--u-secondary": secondary,
+		"--u-muted": muted,
+		"--u-faint": muted,
+		"--u-accent": hover,
+		"--u-line": line,
+		"--u-input": step(0.12),
+		"--u-brand": brand,
+		"--u-success": states.success,
+		"--u-warning": states.warning,
+		"--u-error": states.error,
+		"--u-amber": states.amber,
+		"--u-news": states.news,
+		"--u-diff-add": states.success,
+		"--u-diff-del": states.error,
+		"--u-terminal": step(0.02),
+		"--u-key-edge": step(0.15),
+		"--u-key-foot": pressed(0.13),
+
+		"--semantic-color-background-canvas": ground,
+		"--semantic-color-background-surface": raised,
+		"--semantic-color-background-skeleton": secondary,
+		"--semantic-color-background-fill-secondary": secondary,
+		"--semantic-color-background-fill-secondary-hover": hover,
+		"--semantic-color-background-fill-secondary-active": step(0.12),
+		"--semantic-color-background-fill-ghost-neutral-hover": `color-mix(in oklab, ${hover} 60%, transparent)`,
+		"--semantic-color-background-fill-ghost-neutral-active": hover,
+		"--semantic-color-background-fill-ghost-hover": `color-mix(in oklab, ${brand} 10%, transparent)`,
+		"--semantic-color-background-fill-ghost-active": `color-mix(in oklab, ${brand} 16%, transparent)`,
+		"--semantic-color-background-fill-primary": fill,
+		"--semantic-color-background-fill-primary-hover": pressed(0.035),
+		"--semantic-color-background-fill-primary-active": pressed(0.07),
+		"--semantic-color-background-fill-primary-information": fill,
+		"--semantic-color-background-fill-primary-information-hover": pressed(0.035),
+		"--semantic-color-background-fill-primary-information-active": pressed(0.07),
+		"--semantic-color-background-fill-primary-negative": said(STATES.error),
+		"--semantic-color-background-fill-primary-positive": said(STATES.success),
+		"--semantic-color-background-fill-primary-warning": said(STATES.warning),
+		"--semantic-color-background-fill-selected": fill,
+		"--semantic-color-background-fill-selected-hover": pressed(0.035),
+		"--semantic-color-background-fill-selected-active": pressed(0.07),
+		"--semantic-color-background-fill-primary-neutral": readable(hex({ ...base, l: 0.55 }), [label], 4.5),
+		...Object.fromEntries(
+			Object.entries({
+				information: brand,
+				positive: states.success,
+				negative: states.error,
+				warning: states.warning,
+			}).flatMap(([name, color]) => [
+				[`--semantic-color-background-fill-secondary-${name}`, `color-mix(in oklab, ${color} 10%, ${ground})`],
+				[`--semantic-color-text-on-secondary-fill-${name}`, color],
+				[`--semantic-color-icon-on-secondary-fill-${name}`, color],
+				[`--semantic-color-icon-${name}`, color],
+			]),
+		),
+		"--semantic-color-text-on-primary-fill": label,
+		"--semantic-color-icon-on-selected-fill": label,
+		"--semantic-color-icon-on-primary-fill": label,
+
+		// Pi Roam says these by the ones above, but at the page's root, where the sidebar's aren't known.
+		"--semantic-color-icon-primary": words,
+		"--semantic-color-icon-secondary": muted,
+		"--semantic-color-icon-link": brand,
+		"--semantic-color-icon-on-secondary-fill": words,
+
+		"--semantic-color-border-primary": reads({ ...base, l: dark ? 0.6 : 0.55 }, 3),
+		"--semantic-color-border-secondary": line,
+		"--semantic-color-border-edge": line,
+		"--semantic-color-border-information": brand,
+		"--semantic-color-focus-ring": brand,
+		"--semantic-color-focus-halo": `color-mix(in oklab, ${brand} 45%, transparent)`,
+
+		"--semantic-color-text-primary": words,
+		"--semantic-color-text-secondary": muted,
+		"--semantic-color-text-link": brand,
+		"--semantic-color-text-information": brand,
+		"--semantic-color-text-positive": states.success,
+		"--semantic-color-text-negative": states.error,
+		"--semantic-color-text-warning": states.warning,
+		"--semantic-color-text-on-secondary-fill": words,
+		"--semantic-color-text-code": words,
+		"--semantic-color-text-code-variable": words,
+		"--semantic-color-text-code-comment": muted,
+		"--semantic-color-text-code-punctuation": muted,
+		"--semantic-color-text-code-keyword": code(0),
+		"--semantic-color-text-code-string": code(1),
+		"--semantic-color-text-code-function": code(2),
+		"--semantic-color-text-code-type": code(3),
+		"--semantic-color-text-code-number": code(4),
+	};
+}
+
+export type Look = {
+	readonly page: Values;
+	/** The sidebar stands on a ground of its own, and may be dark beside a light page. */
+	readonly sidebar: { readonly scheme: Scheme; readonly values: Values };
+};
+
+/** How the page looks in `scheme` with `colors`, a pattern's as printed. */
+export function lookOf(colors: readonly string[], scheme: Scheme): Look {
+	const roles = rolesOf(colors);
+	const { paper, second, ink } = roles;
+	const page =
+		scheme === "light"
+			? hex({ l: 0.975, c: Math.min(paper.c, 0.016), h: paper.h })
+			: hex({ l: 0.205, c: Math.min(ink.c, 0.022), h: ink.h });
+	const deep = scheme === "dark" || second.l < 0.62;
+	const ground = hex(
+		deep
+			? { ...second, l: Math.min(scheme === "dark" ? 0.3 : 0.38, Math.max(0.24, second.l)), c: second.c * 0.85 }
+			: { ...second, l: Math.max(0.885, second.l) },
+	);
+	const sidebar = deep ? "dark" : "light";
+	const values = valuesOn(ground, sidebar, roles);
+	return {
+		page: { ...valuesOn(page, scheme, roles), "--u-sidebar": ground },
+		sidebar: { scheme: sidebar, values: { ...values, "--u-sidebar": ground } },
+	};
+}
+
+const block = (selector: string, values: Values, more = ""): string =>
+	`${selector}{${more}${Object.entries(values)
+		.map(([name, value]) => `${name}:${value}`)
+		.join(";")}}`;
+
+/** The sidebar, on a desktop and in a phone's drawer, and what else has its ground: Ultimate's status bar. */
+const SIDEBAR = ":is([data-coding-sidebar],[data-coding-drawer-kept])";
+const BESIDE = `:is(${SIDEBAR},[data-ultimate-bar])`;
+
+/** The root, more specific than any look's own rule for it, so that the order of the style sheets doesn't matter. */
+const ROOT = ":root:root:root:root";
+
+/** The style sheet that dresses the page in `colors`: light and dark, by the person's theme, else the device's. */
+export function styleOf(colors: readonly string[]): string {
+	const share = 100 / colors.length;
+	const bands = colors.map((color, at) => `${color} ${at * share}% ${(at + 1) * share}%`).join(",");
+	const rules = (scheme: Scheme, root: string): string => {
+		const { page, sidebar } = lookOf(colors, scheme);
+		return (
+			block(root, page) +
+			block(
+				`${root} ${BESIDE}`,
+				sidebar.values,
+				`color-scheme:${sidebar.scheme};color:var(--semantic-color-text-primary);`,
+			) +
+			// The pattern as printed, a band down the sidebar's edge as on the fore edge of the book.
+			`${root} ${SIDEBAR}{background:linear-gradient(${bands}) 100% 0/4px 100% no-repeat,${sidebar.values["--u-sidebar"]}}`
+		);
+	};
+	return `${rules("light", ROOT)}${rules("dark", `${ROOT}[data-color-scheme="dark"]`)}@media (prefers-color-scheme:dark){${rules("dark", `${ROOT}:not([data-color-scheme])`)}}`;
+}

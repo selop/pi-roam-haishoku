@@ -1,0 +1,6 @@
+/* While a pattern spreads over the page (wearing.ts) the two pictures lie on each other, neither fades. */
+:root[data-wearing]::view-transition-old(*),
+:root[data-wearing]::view-transition-new(*) {
+	animation: none;
+	mix-blend-mode: normal;
+}

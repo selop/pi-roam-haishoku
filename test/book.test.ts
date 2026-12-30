@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { contrast } from "../color.ts";
+import { COLORS, PATTERNS } from "../data.ts";
+import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
+import { OPENINGS, openingOf } from "../sections.ts";
+import { lookOf, type Scheme } from "../theme.ts";
+
+const hexes = (pattern: number) => PATTERNS[pattern - 1]!.map((color) => COLORS[color]![0]);
+
+it("has the patterns the publisher's pictures of the book show", () => {
+	const printed: Readonly<Record<number, string>> = {
+		11: "Indian Lake, Fawn, Red, Spinel Red, Spectrum Red, Aconite Violet",
+		46: "Pale Ecru-Drab, Pale King's Blue, Grape Green, Pale Methy Blue, Violet Ultramarine",
+		76: "Cobalt Green, Apricot Orange, Red, Black, Olympic Blue",
+		86: "Helvetia Blue, Ecru, Glaucous Green, Dull Citrine",
+		124: "Calamine Blue, Yellow Green, Pomegranite Purple, Black",
+		150: "Vandar Poel's Blue, Coral Red, Seashell Pink, Calamine Blue, Sepia",
+	};
+	for (const [number, names] of Object.entries(printed))
+		assert.equal(PATTERNS[Number(number) - 1]!.map((color) => COLORS[color]![3]).join(", "), names, number);
+	assert.equal(PATTERNS.length, 233);
+});
+
+it("shows every pattern once, in order", () => {
+	const shown = OPENINGS.flatMap((opening) => (opening.kind === "patterns" ? opening.patterns : []));
+	assert.deepEqual(
+		shown,
+		PATTERNS.map((_, at) => at + 1),
+	);
+	assert.equal(openingOf(0), 1, "nothing worn: January");
+	assert.equal(openingOf(999), 1, "a pattern the book doesn't have");
+});
+
+it("reads in every pattern, light and dark, on the page and in the sidebar", () => {
+	const words = [
+		"--semantic-color-text-primary",
+		"--semantic-color-text-secondary",
+		"--semantic-color-text-link",
+		"--semantic-color-icon-primary",
+		"--semantic-color-icon-secondary",
+		"--semantic-color-text-negative",
+		"--semantic-color-text-positive",
+		"--semantic-color-text-warning",
+		"--semantic-color-text-code-keyword",
+		"--semantic-color-text-code-string",
+		"--semantic-color-text-code-function",
+		"--semantic-color-text-code-type",
+		"--semantic-color-text-code-number",
+		"--u-amber",
+		"--u-news",
+	];
+	const grounds = [
+		"--semantic-color-background-canvas",
+		"--semantic-color-background-surface",
+		"--semantic-color-background-fill-secondary",
+		"--semantic-color-background-fill-secondary-hover",
+	];
+	const fills = [
+		"primary",
+		"primary-hover",
+		"primary-active",
+		"primary-negative",
+		"primary-positive",
+		"primary-neutral",
+		"selected",
+	];
+	const poor: string[] = [];
+	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
+		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
+			const { page, sidebar } = lookOf(hexes(pattern), scheme);
+			for (const [place, values] of [
+				["page", page],
+				["sidebar", sidebar.values],
+			] as const) {
+				const check = (word: string, ground: string) => {
+					const reads = contrast(values[word]!, values[ground]!);
+					if (!(reads >= 4.5))
+						poor.push(`${pattern} ${scheme} ${place}: ${word} on ${ground} ${reads.toFixed(2)}`);
+				};
+				for (const word of words) for (const ground of grounds) check(word, ground);
+				for (const fill of fills)
+					check("--semantic-color-text-on-primary-fill", `--semantic-color-background-fill-${fill}`);
+			}
+		}
+	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
+});
+
+it("turns a leaf from its stack over to the other one, without stretching it", () => {
+	const lies = curveOf(0, THICK * 0.7, THICK * 0.3);
+	const over = curveOf(1, THICK * 0.7, THICK * 0.3);
+	assert.ok(lies.x[COLUMNS]! > LEAF.width * 0.85 && Math.abs(lies.z[COLUMNS]! - THICK * 0.7) < 0.02);
+	assert.ok(over.x[COLUMNS]! < -LEAF.width * 0.85 && Math.abs(over.z[COLUMNS]! - THICK * 0.3) < 0.02);
+	for (const turned of [0, 0.3, 0.6, 1]) {
+		const { x, z } = curveOf(turned, 1, 0.5);
+		let long = 0;
+		for (let at = 0; at < COLUMNS; at++) long += Math.hypot(x[at + 1]! - x[at]!, z[at + 1]! - z[at]!);
+		assert.ok(Math.abs(long - LEAF.width) < 0.01, `at ${turned}: ${long}`);
+		assert.ok(Math.min(...z) >= -0.001, "never through the table");
+	}
+});
