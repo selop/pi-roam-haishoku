@@ -36,7 +36,9 @@ async function used(rules, base) {
 		} else if (rule instanceof CSSContainerRule || rule instanceof CSSLayerBlockRule) {
 			const inner = await used(rule.cssRules, base);
 			if (inner !== "") text += `${rule.cssText.slice(0, rule.cssText.indexOf("{") + 1)}${inner}}`;
-		} else if (rule instanceof CSSLayerStatementRule || rule instanceof CSSPropertyRule) text += rule.cssText;
+		} else if ([CSSLayerStatementRule, CSSPropertyRule, CSSScopeRule].some((kind) => rule instanceof kind))
+			// Whole: a scope's selectors start from it, not from the page.
+			text += rule.cssText;
 	}
 	return text;
 }
