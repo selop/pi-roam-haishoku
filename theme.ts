@@ -83,6 +83,9 @@ type Values = Readonly<Record<string, string>>;
 /** What a state is said in, whatever the pattern. */
 const STATES = { success: 155, warning: 70, error: 25, amber: 60, news: 256 } as const;
 
+const mixed = (color: string, share: number, into = "transparent"): string =>
+	`color-mix(in oklab, ${color} ${share}%, ${into})`;
+
 /** Every value on `ground`, whose words are dark in the light scheme and light in the dark one. */
 function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: Roles): Values {
 	const base = lch(ground);
@@ -146,10 +149,10 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 		"--semantic-color-background-fill-secondary": secondary,
 		"--semantic-color-background-fill-secondary-hover": hover,
 		"--semantic-color-background-fill-secondary-active": step(0.12),
-		"--semantic-color-background-fill-ghost-neutral-hover": `color-mix(in oklab, ${hover} 60%, transparent)`,
+		"--semantic-color-background-fill-ghost-neutral-hover": mixed(hover, 60),
 		"--semantic-color-background-fill-ghost-neutral-active": hover,
-		"--semantic-color-background-fill-ghost-hover": `color-mix(in oklab, ${brand} 10%, transparent)`,
-		"--semantic-color-background-fill-ghost-active": `color-mix(in oklab, ${brand} 16%, transparent)`,
+		"--semantic-color-background-fill-ghost-hover": mixed(brand, 10),
+		"--semantic-color-background-fill-ghost-active": mixed(brand, 16),
 		"--semantic-color-background-fill-primary": fill,
 		"--semantic-color-background-fill-primary-hover": pressed(0.035),
 		"--semantic-color-background-fill-primary-active": pressed(0.07),
@@ -170,7 +173,13 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 				negative: states.error,
 				warning: states.warning,
 			}).flatMap(([name, color]) => [
-				[`--semantic-color-background-fill-secondary-${name}`, `color-mix(in oklab, ${color} 10%, ${ground})`],
+				[`--semantic-color-background-fill-secondary-${name}`, mixed(color, 10, ground)],
+				[`--semantic-color-background-fill-secondary-${name}-hover`, mixed(color, 14, ground)],
+				// Behind the changed words of a changed line, too.
+				[`--semantic-color-background-fill-secondary-${name}-active`, mixed(color, 20, ground)],
+				[`--semantic-color-background-fill-ghost-${name}-hover`, mixed(color, 10)],
+				[`--semantic-color-background-fill-ghost-${name}-active`, mixed(color, 16)],
+				[`--semantic-color-border-${name}`, color],
 				[`--semantic-color-text-on-secondary-fill-${name}`, color],
 				[`--semantic-color-icon-on-secondary-fill-${name}`, color],
 				[`--semantic-color-icon-${name}`, color],
@@ -180,18 +189,30 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 		"--semantic-color-icon-on-selected-fill": label,
 		"--semantic-color-icon-on-primary-fill": label,
 
-		// Pi Roam says these by the ones above, but at the page's root, where the sidebar's aren't known.
+		// Pi Roam says these by the ones above, but at the page's root, where those of a part of the page aren't known.
 		"--semantic-color-icon-primary": words,
 		"--semantic-color-icon-secondary": muted,
 		"--semantic-color-icon-link": brand,
 		"--semantic-color-icon-on-secondary-fill": words,
+		"--semantic-color-background-activity": mixed(words, 4),
+		...Object.fromEntries(
+			["checkbox", "radio"].flatMap((name) => [
+				[`--semantic-color-background-${name}-hover`, mixed(words, 8)],
+				[`--semantic-color-background-${name}-active`, mixed(words, 14)],
+				[`--semantic-color-background-${name}-selected`, fill],
+				[`--semantic-color-background-${name}-selected-hover`, pressed(0.035)],
+				[`--semantic-color-background-${name}-selected-active`, pressed(0.07)],
+				[`--semantic-color-icon-${name}-indicator`, label],
+			]),
+		),
+		"--semantic-color-background-switch": muted,
+		"--semantic-color-background-switch-selected": fill,
 
 		"--semantic-color-border-primary": reads({ ...base, l: dark ? 0.6 : 0.55 }, 3),
 		"--semantic-color-border-secondary": line,
 		"--semantic-color-border-edge": line,
-		"--semantic-color-border-information": brand,
 		"--semantic-color-focus-ring": brand,
-		"--semantic-color-focus-halo": `color-mix(in oklab, ${brand} 45%, transparent)`,
+		"--semantic-color-focus-halo": mixed(brand, 45),
 
 		"--semantic-color-text-primary": words,
 		"--semantic-color-text-secondary": muted,

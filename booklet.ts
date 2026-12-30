@@ -33,8 +33,10 @@ const LAST = OPENINGS.length - 1;
 /** Pixels to the millimetre: pages to read, and leaves that only pass. */
 const SHARP = 11;
 const PASSING = 5;
-/** The most leaves a riffle shows. */
+/** The most leaves a riffle shows, how long one starts after the other, and how long before that it is printed, in ms. */
 const RIFFLE = 7;
+const AFTER = 75;
+const AHEAD = 90;
 
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
@@ -323,11 +325,12 @@ export class Booklet {
 		const waiting = this.#turns.length;
 		for (let at = 0; at < leaves; at++) {
 			const step = (index: number) => from + Math.round(((to - from) * index) / leaves);
-			const turn = this.#lift(step(at), step(at + 1), leaves > 2 ? PASSING : SHARP);
+			// A riffle's leaves lie under each other: each is printed shortly before the one over it lifts.
+			const turn = this.#lift(step(at), step(at + 1), leaves > 2 ? undefined : SHARP);
 			turn.fall = {
 				from: forward ? 0 : 1,
 				to: forward ? 1 : 0,
-				start: now + at * 75 + (waiting > 0 ? 40 : 0),
+				start: now + at * AFTER + (waiting > 0 ? 40 : 0),
 				time: leaves > 2 ? 620 : 820,
 			};
 		}
@@ -451,11 +454,11 @@ export class Booklet {
 		leaf.back.needsUpdate = true;
 	}
 
-	/** Takes a leaf up between two openings. */
-	#lift(from: number, to: number, scale: number): Turn {
+	/** Takes a leaf up between two openings, printed at `scale`, or later. */
+	#lift(from: number, to: number, scale: number | undefined): Turn {
 		const leaf = new Leaf(null, null);
 		const turn: Turn = { from, to, leaf, at: to > from ? 0 : 1, fall: undefined };
-		this.#paint(turn, scale);
+		if (scale !== undefined) this.#paint(turn, scale);
 		this.#turns.push(turn);
 		this.#book.add(leaf.group);
 		return turn;
@@ -520,6 +523,7 @@ export class Booklet {
 		for (const turn of [...this.#turns]) {
 			const { fall } = turn;
 			if (fall === undefined) continue;
+			if (turn.leaf.front.map === null && now >= fall.start - AHEAD) this.#paint(turn, PASSING);
 			const t = Math.min(1, Math.max(0, (now - fall.start) / fall.time));
 			turn.at = fall.from + (fall.to - fall.from) * ease(t);
 			if (t === 1) {

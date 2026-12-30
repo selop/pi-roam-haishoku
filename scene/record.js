@@ -127,17 +127,20 @@ function bare(page, css) {
 async function scenes(pages) {
 	const all = Object.values(pages);
 	const { attributes } = all[0];
-	const documents = all.map(({ markup }) =>
-		new DOMParser().parseFromString(
-			`<html xmlns="http://www.w3.org/1999/xhtml" ${attributes}>${markup}</html>`,
-			"application/xhtml+xml",
+	// Each in light and in dark: the page is in one of them, a picture is asked for in both.
+	const [light, dark] = ["light", "dark"].map((scheme) =>
+		all.map(({ markup }) =>
+			new DOMParser().parseFromString(
+				`<html xmlns="http://www.w3.org/1999/xhtml" ${attributes} data-color-scheme="${scheme}">${markup}</html>`,
+				"application/xhtml+xml",
+			),
 		),
 	);
 	let css = "";
 	const pattern = globalThis["selop.color-combinations.style"];
 	for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
-		if (sheet !== pattern) css += await used(sheet.cssRules, sheet.href ?? location.href, documents);
-	const markups = Object.keys(pages).map((name, at) => [name, bare(documents[at], css)]);
+		if (sheet !== pattern) css += await used(sheet.cssRules, sheet.href ?? location.href, [...light, ...dark]);
+	const markups = Object.keys(pages).map((name, at) => [name, bare(light[at], css)]);
 	const parts = {
 		attributes,
 		fonts: [...new Set(all.flatMap(({ fonts }) => fonts))],

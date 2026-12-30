@@ -10,7 +10,8 @@ it: the sidebar, the buttons, the links, the code.
   Appearance. In a chat on a phone Ultimate's tabs take the title bar: press your initial at its end, and the swatch is
   there, with its name beside it.
 - **See a pattern** before you wear it: its page shows Pi Roam's own page wearing it, light or dark as your theme
-  is. It is a recorded one, whose projects and chats are made up, so nothing on it can be pressed and nothing is yours.
+  is. A pattern of more colours is on a page of more parts: a chat alone, with changes, a terminal, an open file. They are
+  recorded pages, whose projects and chats are made up, so nothing on them can be pressed and nothing is yours.
 - **Turn a page:** press beside a preview, drag the leaf, use ← and →, or the arrows below the book. The months and
   sections below riffle straight to theirs.
 - **Wear a pattern:** press its preview, or its number below the book. The seal 着 marks it. **Take it off** gives
@@ -23,9 +24,23 @@ it: the sidebar, the buttons, the links, the code.
 
 The strongest colour fills the buttons as printed. The one most unlike it is the sidebar, brought to a lightness that
 words read on; a light page may so have a dark sidebar. The palest tints a light page, the deepest a dark one. The whole
-pattern, as printed, runs down the sidebar's edge. Words and code keep a colour's hue and move in lightness until they have
-a contrast of 4.5:1; the tests check that for each pattern, light and dark. So do the names and initials of Ultimate's
-projects, each in its own hue. What says a state stays green, amber, red or blue.
+pattern, as printed, runs down the sidebar's edge.
+
+Every colour more dresses one more part of the page, on a ground of its own as the sidebar's:
+
+| Colours | What the next one dresses |
+| --- | --- |
+| 3 | what people wrote in a chat |
+| 4 | what is open beside a chat: changes, files, terminals |
+| 5 | the terminals |
+| 6 | the files |
+| 7 | the message box |
+
+What is read long gets a pale one, the terminals the deepest, the small parts the strong ones. Words and code keep a
+colour's hue and move in lightness until they have a contrast of 4.5:1 on each of these grounds; the tests check that for
+each pattern, light and dark. So do the names and initials of Ultimate's projects, each in its own hue. The mark behind a
+changed word in a changed line asks for less: there it is 3.8:1 at least. What says a state stays green, amber, red or
+blue.
 
 ## Where the patterns come from
 
@@ -44,22 +59,23 @@ sections with their order still come from it, so what is said above about the li
 
 `theme.ts` makes a style sheet for Pi Roam's design tokens and Ultimate's from a pattern; `wearing.ts` puts it on the
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
-the book in three.js, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it. `picture.ts` has the browser lay out the
-recorded Pi Roam of `scene/` in the very style sheet `theme.ts` gives the real page, as an SVG picture that goes
-onto the leaf. That takes about 40 ms a page, so the pages next to the open ones are made ahead, and `preview.ts` draws
-plain shapes until one is there and on leaves that fly past. three.js and the scenes come with every page's first load, as a
-plugin's page code can't be loaded later.
+the book in three.js, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it. `scenes.ts` says which pattern is on which of
+the recorded pages in `scene/`; the server gives them out as the booklet opens. `picture.ts` has the browser lay one out in
+the very style sheet `theme.ts` gives the real page, as an SVG picture that goes onto the leaf. That takes about 50 ms a
+page, so the pages next to the open ones are made ahead, and `preview.ts` draws plain shapes until one is there and on
+leaves that fly past. three.js comes with every page's first load, as a plugin's page code can't be loaded later.
 
 ## The scenes
 
-`scene/plain.ts` is the page of a throwaway Pi Roam 1.12.0, `scene/ultimate.ts` that of one with Ultimate 2027.1.4: their
-markup and the style rules that match in it. The booklet shows the one that looks like the page around it. Together they add
-about 55 kB, compressed, to a page's first load. They stay as they were recorded when Pi Roam changes.
+`scene/plain.ts` has eight pages of a throwaway Pi Roam 1.12.0, `scene/ultimate.ts` those of one with Ultimate 2027.1.4:
+their markup and the style rules that match in it. The booklet shows those that look like the page around it, asked for
+one by one, so that no page's first load carries them. They stay as they were recorded when Pi Roam changes.
 
-To record one anew, start a Pi of its own (`pi-roam start --dir <empty folder> --port 0`) with this plugin, fill it with
-made-up projects and a chat, open that chat at least 768 px wide, wearing no pattern, and run `scene/record.js` and
-`await record()` in the browser's console: the answer is the file. Never record a Pi you use. For these two the sidebar was
-made narrower, and in Ultimate's the head of the side chat, one tab and a button were taken out for room.
+To record them anew, start a Pi of its own (`pi-roam start --dir <empty folder> --port 0`) with this plugin, fill it with
+made-up projects, a chat, changed files and a terminal, and open its page at least 768 px wide, wearing no pattern. Run
+`scene/record.js` in the browser's console, set up each scene of `scenes.ts` with Pi Roam's own panes, and keep what
+`page()` answers for it; `await scenes({ start, chat, … })` is then the file. Never record a Pi you use. For these the
+sidebar was made narrower, and in Ultimate's the head of the side chat, one tab and a button were taken out for room.
 
 The markup, rules and icons are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser) and
 Google's Material Symbols (Apache 2.0).
