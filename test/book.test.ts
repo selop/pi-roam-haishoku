@@ -7,6 +7,7 @@ import { PAGE, spotOf } from "../pages.ts";
 import { drawPreview } from "../preview.ts";
 import PLAIN from "../scene/plain.ts";
 import ULTIMATE from "../scene/ultimate.ts";
+import { SCENES, sceneOf } from "../scenes.ts";
 import { OPENINGS, openingOf } from "../sections.ts";
 import { lookOf, type Scheme } from "../theme.ts";
 
@@ -62,24 +63,50 @@ it("draws a preview in colours the theme has, for every pattern", () => {
 		},
 	) as CanvasRenderingContext2D;
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
-		for (const scheme of ["light", "dark"] as const) drawPreview(pen, hexes(pattern), scheme, 0, 0, 88);
+		for (const scheme of ["light", "dark"] as const)
+			drawPreview(pen, sceneOf(pattern, hexes(pattern).length), hexes(pattern), scheme, 0, 0, 88);
 	assert.deepEqual(
 		[...used].filter((color) => !/^#[0-9a-f]{6}$/.test(String(color))),
 		[],
 	);
 });
 
+it("shows richer pages for more colours, and never the same one twice in an opening", () => {
+	const scenes = PATTERNS.map((colors, at) => sceneOf(at + 1, colors.length));
+	assert.deepEqual(
+		[2, 3, 4, 5, 6, 7].map((count) => new Set(scenes.filter((_, at) => PATTERNS[at]!.length === count))),
+		[
+			["start", "chat"],
+			["start", "chat"],
+			["beside", "below"],
+			["bench", "stack"],
+			["studio", "wall"],
+			["studio", "wall"],
+		].map((names) => new Set(names)),
+	);
+	for (const opening of OPENINGS)
+		if (opening.kind === "patterns") {
+			const shown = opening.patterns.map((pattern) => scenes[pattern - 1]);
+			assert.equal(new Set(shown).size, shown.length, String(opening.patterns));
+		}
+});
+
 it("shows scenes that lead nowhere and have the parts a pattern dresses", () => {
-	for (const [scene, parts] of [
+	for (const [look, parts] of [
 		[PLAIN, ["data-coding-sidebar"]],
 		[ULTIMATE, ["data-coding-sidebar", "data-ultimate-bar", "data-ultimate-rail"]],
 	] as const) {
-		assert.doesNotMatch(scene.markup, /href=|https?:\/\/(?!www\.w3\.org)|[0-9a-f]{8}-[0-9a-f]{4}-/);
-		for (const part of [...parts, ">SWATCH<"]) assert.ok(scene.markup.includes(part), part);
+		assert.deepEqual(Object.keys(look.pages), Object.keys(SCENES));
+		for (const [scene, markup] of Object.entries(look.pages)) {
+			assert.doesNotMatch(markup, /href=|https?:\/\/(?!www\.w3\.org)|[0-9a-f]{8}-[0-9a-f]{4}-|\/(tmp|Users|home)\//);
+			for (const part of [...parts, ">SWATCH<"]) assert.ok(markup.includes(part), `${scene}: ${part}`);
+			const panes = ["pi.vcs", "pi.terminals", "pi.files"].filter((pane) => markup.includes(`side:${pane}`));
+			assert.equal(panes.length, { start: 0, chat: 0, beside: 1, below: 1, bench: 2, stack: 2 }[scene] ?? 3, scene);
+		}
 	}
 });
 
-it("reads in every pattern, light and dark, on the page and in the sidebar", () => {
+it("reads in every pattern, light and dark, on every part of the page", () => {
 	const words = [
 		"--semantic-color-text-primary",
 		"--semantic-color-text-secondary",
@@ -115,11 +142,13 @@ it("reads in every pattern, light and dark, on the page and in the sidebar", () 
 	const poor: string[] = [];
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
 		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
-			const { page, sidebar } = lookOf(hexes(pattern), scheme);
+			const { page, sidebar, parts } = lookOf(hexes(pattern), scheme);
+			assert.equal(parts.length, Math.min(5, hexes(pattern).length - 2), "a part for each colour more");
 			for (const [place, values] of [
-				["page", page],
-				["sidebar", sidebar.values],
-			] as const) {
+				["page", page] as const,
+				["sidebar", sidebar.values] as const,
+				...parts.map(([part, { values }]) => [part, values] as const),
+			]) {
 				const check = (word: string, ground: string) => {
 					const reads = contrast(values[word]!, values[ground]!);
 					if (!(reads >= 4.5))

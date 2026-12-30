@@ -1,84 +1,124 @@
-// A page of the booklet before its picture (picture.ts) is there, and on a leaf that only flies past: the same window as
+// A page of the booklet before its picture (picture.ts) is there, and on a leaf that only flies past: the same scene as
 // plain shapes. Every colour is the one `lookOf` gives the page in that pattern, on the part that has it there.
 
-import { lookOf, type Scheme } from "./theme.ts";
+import { SCENES, type SceneName, TALL } from "./scenes.ts";
+import { lookOf, type Part, type Scheme } from "./theme.ts";
 
 type Pen = CanvasRenderingContext2D;
 
-/** The window a page shows, in its own pixels: narrower than most, so that its words are large on the page. */
-export const WINDOW = { width: 620, height: 796 } as const;
-const SIDEBAR = 224;
+/** A part of the room beside the sidebar, in shares of it: a chat, or what is open there. */
+type Pane = readonly [part: Part | "chat", x: number, y: number, w: number, h: number];
 
-type Shape = readonly [token: string, x: number, y: number, w: number, h: number];
+const PANES: Readonly<Record<SceneName, readonly Pane[]>> = {
+	start: [],
+	chat: [["chat", 0, 0, 1, 1]],
+	beside: [
+		["chat", 0, 0, 0.42, 1],
+		["beside", 0.42, 0, 0.58, 1],
+	],
+	below: [
+		["chat", 0, 0, 1, 0.5],
+		["beside", 0, 0.5, 1, 0.5],
+	],
+	bench: [
+		["chat", 0, 0, 0.42, 0.66],
+		["beside", 0.42, 0, 0.58, 1],
+		["terminals", 0, 0.66, 0.42, 0.34],
+	],
+	stack: [
+		["chat", 0, 0, 0.42, 1],
+		["beside", 0.42, 0, 0.58, 0.6],
+		["terminals", 0.42, 0.6, 0.58, 0.4],
+	],
+	studio: [
+		["chat", 0, 0, 0.42, 0.72],
+		["terminals", 0, 0.72, 0.42, 0.28],
+		["beside", 0.42, 0, 0.58, 0.45],
+		["files", 0.42, 0.45, 0.58, 0.55],
+	],
+	wall: [
+		["chat", 0, 0, 0.42, 0.66],
+		["files", 0.42, 0, 0.58, 0.36],
+		["terminals", 0.42, 0.36, 0.58, 0.3],
+		["beside", 0, 0.66, 1, 0.34],
+	],
+};
+
+const SIDEBAR = 224;
+/** The height of the tabs over each part. */
+const TABS = 36;
 
 const TEXT = "--semantic-color-text-primary";
 const SOFT = "--semantic-color-text-secondary";
 const LINK = "--semantic-color-text-link";
-const LINE = "--semantic-color-border-secondary";
-const RAISED = "--semantic-color-background-fill-secondary";
+const GROUND = "--semantic-color-background-canvas";
 
-const SIDE: readonly Shape[] = [
-	["--u-sidebar", 0, 0, WINDOW.width, WINDOW.height],
-	[SOFT, 45, 15, 42, 5],
-	[LINE, 0, 36, SIDEBAR, 1],
-	[LINK, 48, 57, 94, 8],
-	["--u-accent", 0, 110, SIDEBAR, 36],
-	...[128, 272, 308].flatMap((y): Shape[] => [
-		[LINK, 14, y - 10, 21, 21],
-		[TEXT, 48, y - 3, 64, 6],
-	]),
-	[SOFT, 48, 184, 100, 4],
-	[SOFT, 48, 216, 56, 6],
-	[LINE, 0, 254, SIDEBAR, 1],
-	[LINE, 0, 326, SIDEBAR, 1],
-	[LINE, 0, 720, SIDEBAR, 1],
-	[SOFT, 12, 782, 160, 4],
-];
-
-const MAIN: readonly Shape[] = [
-	["--semantic-color-background-canvas", SIDEBAR, 0, WINDOW.width - SIDEBAR, 772],
-	["--semantic-color-background-surface", SIDEBAR, 0, WINDOW.width - SIDEBAR, 36],
-	["--semantic-color-background-fill-selected", 344, 0, 110, 1],
-	["--semantic-color-background-canvas", 344, 1, 110, 35],
-	[TEXT, 278, 15, 46, 6],
-	[TEXT, 378, 15, 54, 6],
-	[RAISED, 312, 54, 296, 46],
-	[TEXT, 324, 73, 160, 7],
-	[SOFT, 254, 124, 200, 4],
-	[TEXT, 236, 150, 340, 7],
-	[TEXT, 236, 174, 150, 7],
-	[LINK, 392, 174, 90, 7],
-	["--u-terminal", 236, 206, 372, 118],
-	["--semantic-color-text-code-comment", 248, 222, 140, 5],
-	["--semantic-color-text-code-keyword", 248, 241, 110, 5],
-	["--semantic-color-text-code-function", 364, 241, 90, 5],
-	["--semantic-color-text-code-variable", 262, 260, 200, 5],
-	["--semantic-color-text-code-string", 330, 298, 70, 5],
-	[TEXT, 236, 346, 200, 7],
-	["--u-card", 236, 644, 372, 84],
-	[SOFT, 252, 664, 130, 7],
-	[LINK, 584, 700, 8, 10],
-];
-
-/** Draws the window at `x`, `y`, `width` wide, in `colors`. */
-export function drawPreview(pen: Pen, colors: readonly string[], scheme: Scheme, x: number, y: number, width: number) {
-	const { page, sidebar } = lookOf(colors, scheme);
+/** Draws `scene` at `x`, `y`, `width` wide, in `colors`. */
+export function drawPreview(
+	pen: Pen,
+	scene: SceneName,
+	colors: readonly string[],
+	scheme: Scheme,
+	x: number,
+	y: number,
+	width: number,
+) {
+	const { page, sidebar, parts } = lookOf(colors, scheme);
+	const dressed = new Map(parts.map(([part, { values }]) => [part, values]));
+	const wide = SCENES[scene];
+	const high = wide * TALL;
 	pen.save();
 	pen.translate(x, y);
-	pen.scale(width / WINDOW.width, width / WINDOW.width);
-	const draw = (shapes: readonly Shape[], values: typeof page) => {
-		for (const [token, left, top, w, h] of shapes) {
-			pen.fillStyle = values[token]!;
-			pen.fillRect(left, top, w, h);
-		}
+	pen.scale(width / wide, width / wide);
+	const box = (values: typeof page, token: string, left: number, top: number, w: number, h: number) => {
+		pen.fillStyle = values[token]!;
+		pen.fillRect(left, top, w, h);
 	};
-	draw(SIDE, sidebar.values);
-	draw(MAIN, page);
-	// The pattern as printed, down the sidebar's edge.
-	const share = 772 / colors.length;
+	const side = sidebar.values;
+	box(side, "--u-sidebar", 0, 0, SIDEBAR, high);
+	box(side, "--u-accent", 0, 82, SIDEBAR, 26);
+	for (const [at, long] of [42, 60, 74, 96, 88, 70, 82].entries()) box(side, SOFT, 48, 14 + at * 26, long, 6);
+	const share = high / colors.length;
 	for (const [at, color] of colors.entries()) {
 		pen.fillStyle = color;
 		pen.fillRect(SIDEBAR - 5, at * share, 5, share + 0.5);
+	}
+
+	const room = wide - SIDEBAR;
+	box(page, GROUND, SIDEBAR, 0, room, high);
+	/** A message box, and lines of words. */
+	const write = (left: number, top: number, w: number) =>
+		box(dressed.get("write") ?? page, dressed.has("write") ? GROUND : "--u-card", left, top, w, 70);
+	const words = (values: typeof page, left: number, top: number, w: number, lines: readonly number[]) => {
+		for (const [at, line] of lines.entries())
+			box(values, at % 4 === 3 ? LINK : TEXT, left, top + at * 22, w * line, 6);
+	};
+	if (scene === "start") {
+		words(page, SIDEBAR + room * 0.3, high * 0.33, room, [0.4]);
+		write(SIDEBAR + 16, high * 0.42, room - 32);
+	}
+	for (const [part, px, py, pw, ph] of PANES[scene]) {
+		const [left, top, w, h] = [SIDEBAR + px * room, py * high, pw * room, ph * high];
+		box(page, "--semantic-color-background-surface", left, top, w, TABS);
+		box(page, TEXT, left + 14, top + 15, 44, 6);
+		if (part === "chat") {
+			const said = dressed.get("messages");
+			box(
+				said ?? page,
+				said ? GROUND : "--semantic-color-background-fill-secondary",
+				left + w * 0.4,
+				top + 54,
+				w * 0.6 - 14,
+				44,
+			);
+			words(page, left + 14, top + 128, w - 28, [0.9, 0.6, 0.8, 0.3]);
+			write(left + 14, top + h - 106, w - 28);
+			continue;
+		}
+		// What has no colour of its own has that of what is open beside a chat.
+		const values = dressed.get(part) ?? dressed.get("beside") ?? page;
+		box(values, GROUND, left, top + TABS, w, h - TABS);
+		words(values, left + 14, top + TABS + 18, w - 28, [0.5, 0.7, 0.8, 0.4, 0.65].slice(0, Math.floor(h / 60)));
 	}
 	pen.restore();
 }

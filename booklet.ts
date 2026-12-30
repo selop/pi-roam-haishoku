@@ -5,10 +5,13 @@
 import * as THREE from "three";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
 import { type Dress, drawCover, drawPage, hexesOf, PAGE, PREVIEW, type Side, spotOf } from "./pages.ts";
-import { pictureOf } from "./picture.ts";
+import { type Ask, pictureOf } from "./picture.ts";
+import { sceneOf } from "./scenes.ts";
 import { OPENINGS } from "./sections.ts";
 
 export type BookletEvents = {
+	/** Asks the server for what the pages show. */
+	readonly ask: Ask;
 	/** The opening the book is at, or turns to. */
 	readonly onOpening: (opening: number) => void;
 	/** A pattern was pressed, at this point of the window. */
@@ -406,10 +409,10 @@ export class Booklet {
 					return;
 				}
 				const pictures = this.#pictures;
-				pictures.set(
-					pattern,
-					await pictureOf(hexesOf(pattern), this.#dress.scheme, Math.round(PREVIEW.width * SHARP)),
-				);
+				const colors = hexesOf(pattern);
+				const scene = sceneOf(pattern, colors.length);
+				const wide = Math.round(PREVIEW.width * SHARP);
+				pictures.set(pattern, await pictureOf(this.#events.ask, scene, colors, this.#dress.scheme, wide));
 				// Dressed anew meanwhile, it is no one's; else the pages that have it are printed again.
 				if (this.#over || pictures !== this.#pictures) continue;
 				for (const [name, texture] of this.#textures) {

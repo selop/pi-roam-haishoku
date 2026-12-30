@@ -2,7 +2,8 @@
 // (picture.ts, and preview.ts until that is there), with the pattern's number and colours under it.
 
 import { COLORS, type Color, PATTERNS } from "./data.ts";
-import { drawPreview, WINDOW } from "./preview.ts";
+import { drawPreview } from "./preview.ts";
+import { sceneOf, TALL } from "./scenes.ts";
 import { OPENINGS, type Opening, SECTIONS } from "./sections.ts";
 import type { Scheme } from "./theme.ts";
 
@@ -41,7 +42,7 @@ export const colorsOf = (pattern: number): readonly Color[] =>
 export const hexesOf = (pattern: number): readonly string[] => colorsOf(pattern).map(([hex]) => hex);
 
 /** A page's preview; what is left of its spot is the line with its number and colours. */
-export const PREVIEW = { width: 88, height: (88 * WINDOW.height) / WINDOW.width } as const;
+export const PREVIEW = { width: 88, height: 88 * TALL } as const;
 
 /** The pattern page `side` of `opening` shows, if any, and where: a little out of the gutter, where the leaf bends. */
 export function spotOf(opening: number, side: Side): Spot | undefined {
@@ -102,7 +103,7 @@ function drawPattern(pen: Pen, { pattern, x, y, w }: Spot, { worn, scheme }: Dre
 	pen.beginPath();
 	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
 	pen.clip();
-	if (picture === undefined) drawPreview(pen, colors, scheme, x, y, w);
+	if (picture === undefined) drawPreview(pen, sceneOf(pattern, colors.length), colors, scheme, x, y, w);
 	else pen.drawImage(picture, x, y, w, PREVIEW.height);
 	pen.restore();
 	// A light page would end in the paper without an edge.

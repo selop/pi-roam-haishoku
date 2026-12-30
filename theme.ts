@@ -20,7 +20,25 @@ type Roles = {
 	readonly ink: Lch;
 	/** All that have a hue, the strongest first: code. */
 	readonly hues: readonly Lch[];
+	/** What neither the buttons nor the sidebar took: the grounds of further parts of the page. */
+	readonly parts: Readonly<Partial<Record<Part, Lch>>>;
 };
+
+/** What stands on a ground of its own once the pattern has a colour for it. A later one wins over an earlier. */
+const PARTS = {
+	/** What people wrote in a chat: in a pattern of three colours. */
+	messages: "[data-transcript-user]>[class*=bubble]",
+	/** What is open beside a chat: with four. */
+	beside: '[data-coding-view^="side:"]',
+	/** Of that, the terminals: with five. */
+	terminals: '[data-coding-view^="side:pi.terminals"]',
+	/** The files: with six. */
+	files: '[data-coding-view^="side:pi.files"]',
+	/** The message box: with seven. */
+	write: "[data-composer-field]",
+} as const;
+
+export type Part = keyof typeof PARTS;
 
 /** Below this chroma a colour is a grey, a white or a black. */
 const GREY = 0.03;
@@ -41,7 +59,23 @@ function rolesOf(colors: readonly string[]): Roles {
 		paper: tinted(byLight),
 		ink: tinted(byLight.toReversed()),
 		hues: hues.length > 0 ? hues : [lead],
+		parts: partsOf(byChroma.filter((color) => color !== lead && color !== second)),
 	};
+}
+
+/** Who gets which of `rest`, the strongest first: what is read long is pale, the terminal deep, what is small strong. */
+function partsOf(rest: readonly Lch[]): Roles["parts"] {
+	const left = [...rest];
+	const take = (better: (a: Lch, b: Lch) => number): Lch | undefined => {
+		const best = left.toSorted(better)[0];
+		if (best !== undefined) left.splice(left.indexOf(best), 1);
+		return best;
+	};
+	const strong = () => 0;
+	const beside = rest.length > 1 ? take((a, b) => b.l - a.l) : undefined;
+	const terminals = rest.length > 2 ? take((a, b) => a.l - b.l) : undefined;
+	const files = rest.length > 3 ? take((a, b) => b.l - a.l) : undefined;
+	return { messages: take(strong), beside, terminals, files, write: take(strong) };
 }
 
 type Values = Readonly<Record<string, string>>;
@@ -207,15 +241,27 @@ function toneOn(tone: Tone, grounds: readonly string[], scheme: Scheme, least: n
 	return { ...tone, l };
 }
 
+/** A part of the page on a ground of its own, which may be dark in a light page. */
+type Dressed = { readonly scheme: Scheme; readonly values: Values };
+
 export type Look = {
 	readonly page: Values;
-	/** The sidebar stands on a ground of its own, and may be dark beside a light page. */
-	readonly sidebar: {
-		readonly scheme: Scheme;
-		readonly values: Values;
-		readonly projects: Readonly<Record<"open" | "other", ProjectTones>>;
-	};
+	readonly sidebar: Dressed & { readonly projects: Readonly<Record<"open" | "other", ProjectTones>> };
+	/** The further parts the pattern has a colour for. */
+	readonly parts: readonly (readonly [part: Part, dressed: Dressed])[];
 };
+
+/** `color` as a ground in `scheme`, brought to a lightness that words read on. */
+function dressed(color: Lch, scheme: Scheme, roles: Roles): Dressed & { readonly ground: string } {
+	const deep = scheme === "dark" || color.l < 0.62;
+	const ground = hex(
+		deep
+			? { ...color, l: Math.min(scheme === "dark" ? 0.3 : 0.38, Math.max(0.24, color.l)), c: color.c * 0.85 }
+			: { ...color, l: Math.max(0.885, color.l) },
+	);
+	const own = deep ? "dark" : "light";
+	return { ground, scheme: own, values: valuesOn(ground, own, roles) };
+}
 
 /** How the page looks in `scheme` with `colors`, a pattern's as printed. */
 export function lookOf(colors: readonly string[], scheme: Scheme): Look {
@@ -225,14 +271,7 @@ export function lookOf(colors: readonly string[], scheme: Scheme): Look {
 		scheme === "light"
 			? hex({ l: 0.975, c: Math.min(paper.c, 0.016), h: paper.h })
 			: hex({ l: 0.205, c: Math.min(ink.c, 0.022), h: ink.h });
-	const deep = scheme === "dark" || second.l < 0.62;
-	const ground = hex(
-		deep
-			? { ...second, l: Math.min(scheme === "dark" ? 0.3 : 0.38, Math.max(0.24, second.l)), c: second.c * 0.85 }
-			: { ...second, l: Math.max(0.885, second.l) },
-	);
-	const sidebar = deep ? "dark" : "light";
-	const values = valuesOn(ground, sidebar, roles);
+	const { ground, scheme: sidebar, values } = dressed(second, scheme, roles);
 	// A row's fill, hovered, open or pressed, lies between these two.
 	const rows = [ground, values["--u-accent"]!];
 	const tones = ({ name, tile }: ProjectTones, least: number): ProjectTones => ({
@@ -248,6 +287,9 @@ export function lookOf(colors: readonly string[], scheme: Scheme): Look {
 			// The open one stands out from the others in every pattern.
 			projects: { open: tones(open, 5), other: tones(other, 4.7) },
 		},
+		parts: Object.entries(roles.parts).flatMap(([part, color]) =>
+			color === undefined ? [] : [[part as Part, dressed(color, scheme, roles)] as const],
+		),
 	};
 }
 
@@ -283,14 +325,15 @@ export function styleOf(colors: readonly string[]): string {
 	const share = 100 / colors.length;
 	const bands = colors.map((color, at) => `${color} ${at * share}% ${(at + 1) * share}%`).join(",");
 	const rules = (scheme: Scheme, root: string): string => {
-		const { page, sidebar } = lookOf(colors, scheme);
+		const { page, sidebar, parts } = lookOf(colors, scheme);
+		const own = (selector: string, { scheme: said, values }: Dressed, more = "") =>
+			block(`${root} ${selector}`, values, `color-scheme:${said};color:var(--semantic-color-text-primary);${more}`);
 		return (
 			block(root, page) +
-			block(
-				`${root} ${BESIDE}`,
-				sidebar.values,
-				`color-scheme:${sidebar.scheme};color:var(--semantic-color-text-primary);`,
-			) +
+			own(BESIDE, sidebar) +
+			parts
+				.map(([part, it]) => own(PARTS[part], it, "background:var(--semantic-color-background-canvas);"))
+				.join("") +
 			// The pattern as printed, a band down the sidebar's edge as on the fore edge of the book. It is the border, so no
 			// row covers it, it doesn't scroll, and nothing is pressed there. On a desktop its last pixel is under the splitter.
 			`${root} ${SIDEBAR}{background:${sidebar.values["--u-sidebar"]};border:0 solid;border-inline-end-width:5px;border-image:linear-gradient(${bands}) 0 1}` +

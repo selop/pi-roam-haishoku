@@ -1,6 +1,55 @@
-// Records the Pi Roam page it runs in as a scene the booklet's pages show (scene/ultimate.ts, scene/plain.ts): its markup without what
-// isn't seen, and the style rules that match in it. Run it in the page of a throwaway Pi whose projects, chats and people
-// are made up, at least 768 px wide, wearing no pattern; it answers the file's text. See README.md, "The scene".
+// Records pages of a Pi Roam as the scenes the booklet shows (scene/plain.ts, scene/ultimate.ts): the markup of each
+// without what isn't seen, and the style rules that match in any of them. Run it in the page of a throwaway Pi whose
+// projects, chats and people are made up, at least 768 px wide, wearing no pattern. See README.md, "The scenes".
+
+/** The page shown now: call it once for each scene, and keep what it answers. */
+// biome-ignore lint/correctness/noUnusedVariables: whoever runs the file calls it
+function page() {
+	const root = document.documentElement;
+	const body = document.body.cloneNode(true);
+	const live = document.body.querySelectorAll("*");
+	const fonts = new Set();
+	for (const [at, copy] of [...body.querySelectorAll("*")].entries()) {
+		const style = getComputedStyle(live[at]);
+		if (style.display === "none") {
+			copy.remove();
+			continue;
+		}
+		fonts.add(style.fontFamily.split(",")[0].replaceAll('"', ""));
+		// A terminal's own colours are worked out when it is shown: here they are the pattern's.
+		if (copy.style.getPropertyValue("--term-bg") !== "") {
+			copy.style.setProperty("--term-fg", "var(--semantic-color-text-primary)");
+			copy.style.setProperty("--term-bg", "var(--semantic-color-background-canvas)");
+		}
+		// Nothing scrolls in a picture: no bars.
+		if (/auto|scroll/.test(style.overflowX + style.overflowY)) copy.style.overflow = "hidden";
+		// What names or leads to something of that Pi, or is only for who works the page.
+		for (const { name, value } of [...copy.attributes])
+			if (
+				/^(href|id|for|title|name|tabindex|nonce|aria-(?!hidden|current|pressed|selected|expanded|placeholder).*)$/.test(
+					name,
+				)
+			)
+				copy.removeAttribute(name);
+			// An id with what follows it, and a path: to a rule they only are there.
+			else copy.setAttribute(name, value.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}.*|^\/.*/, "0"));
+	}
+	const notes = document.createTreeWalker(body, NodeFilter.SHOW_COMMENT);
+	const found = [];
+	while (notes.nextNode()) found.push(notes.currentNode);
+	for (const note of found) note.remove();
+	// The booklet's own swatch shows the pattern of the page the scene is on.
+	const swatch = body.querySelector('[class*="book_swatch"]');
+	if (swatch !== null) swatch.textContent = "SWATCH";
+	return {
+		attributes: [...root.attributes]
+			.filter(({ name }) => name !== "data-color-scheme")
+			.map(({ name, value }) => `${name}="${value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`)
+			.join(" "),
+		fonts: [...fonts],
+		markup: new XMLSerializer().serializeToString(body),
+	};
+}
 
 /** The text of every `url()` in `text` that is a file, put in its place. */
 async function inlined(text, base) {
@@ -13,28 +62,31 @@ async function inlined(text, base) {
 	return whole;
 }
 
-function matches(selector) {
-	const plain = selector.replace(/::[a-z-]+(\([^)]*\))?/g, "") || "*";
-	try {
-		return document.querySelector(plain) !== null;
-	} catch {
-		return true;
-	}
-}
+/** A browser writes a rule's attribute names small; in a picture, which is XML, they are as the markup has them. */
+const cased = (text) => text.replaceAll("[viewbox", "[viewBox");
 
-/** Those of `rules` that do something in this page. */
-async function used(rules, base) {
+/** Those of `rules` that match in one of `pages`. */
+async function used(rules, base, pages) {
+	const matches = (selector) => {
+		const plain = cased(selector).replace(/::[a-z-]+(\([^)]*\))?/g, "") || "*";
+		try {
+			return pages.some((shown) => shown.querySelector(plain) !== null);
+		} catch {
+			return true;
+		}
+	};
 	let text = "";
 	for (const rule of rules) {
 		if (rule instanceof CSSStyleRule) {
-			if (matches(rule.selectorText)) text += await inlined(rule.cssText, base);
-		} else if (rule instanceof CSSImportRule) text += await used(rule.styleSheet.cssRules, rule.styleSheet.href);
+			if (matches(rule.selectorText)) text += await inlined(cased(rule.cssText), base);
+		} else if (rule instanceof CSSImportRule)
+			text += await used(rule.styleSheet.cssRules, rule.styleSheet.href, pages);
 		else if (rule instanceof CSSMediaRule) {
-			if (matchMedia(rule.conditionText).matches) text += await used(rule.cssRules, base);
+			if (matchMedia(rule.conditionText).matches) text += await used(rule.cssRules, base, pages);
 		} else if (rule instanceof CSSSupportsRule) {
-			if (CSS.supports(rule.conditionText)) text += await used(rule.cssRules, base);
+			if (CSS.supports(rule.conditionText)) text += await used(rule.cssRules, base, pages);
 		} else if (rule instanceof CSSContainerRule || rule instanceof CSSLayerBlockRule) {
-			const inner = await used(rule.cssRules, base);
+			const inner = await used(rule.cssRules, base, pages);
 			if (inner !== "") text += `${rule.cssText.slice(0, rule.cssText.indexOf("{") + 1)}${inner}}`;
 		} else if ([CSSLayerStatementRule, CSSPropertyRule, CSSScopeRule].some((kind) => rule instanceof kind))
 			// Whole: a scope's selectors start from it, not from the page.
@@ -53,58 +105,53 @@ function pruned(css, more) {
 	}
 }
 
+/** What a pattern's own rules (theme.ts) go by, whether or not the page's do. */
+const DRESSED = /^data-(coding|ultimate|transcript|composer)-/;
+
+/** The markup of `page` without the classes and marks no rule in `css` names. */
+function bare(page, css) {
+	const body = page.querySelector("body");
+	for (const element of body.querySelectorAll("*")) {
+		for (const name of [...element.classList])
+			if (!css.includes(`.${name}`) && !name.includes("bubble")) element.classList.remove(name);
+		if (element.classList.length === 0) element.removeAttribute("class");
+		for (const { name } of [...element.attributes])
+			if (/^(data-|aria-|role$)/.test(name) && !css.includes(name) && !DRESSED.test(name))
+				element.removeAttribute(name);
+	}
+	return new XMLSerializer().serializeToString(body);
+}
+
+/** The file for `pages`, what `page()` answered by the scenes' names. */
 // biome-ignore lint/correctness/noUnusedVariables: whoever runs the file calls it
-async function record() {
+async function scenes(pages) {
+	const all = Object.values(pages);
+	const { attributes } = all[0];
+	const documents = all.map(({ markup }) =>
+		new DOMParser().parseFromString(
+			`<html xmlns="http://www.w3.org/1999/xhtml" ${attributes}>${markup}</html>`,
+			"application/xhtml+xml",
+		),
+	);
 	let css = "";
 	const pattern = globalThis["selop.color-combinations.style"];
 	for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
-		if (sheet !== pattern) css += await used(sheet.cssRules, sheet.href ?? location.href);
-
-	const body = document.body.cloneNode(true);
-	const live = document.body.querySelectorAll("*");
-	const copies = [...body.querySelectorAll("*")];
-	for (const [at, copy] of copies.entries())
-		if (getComputedStyle(live[at]).display === "none") copy.remove();
-		else {
-			// Nothing scrolls in a picture: no bars.
-			const { overflowX, overflowY } = getComputedStyle(live[at]);
-			if (/auto|scroll/.test(overflowX + overflowY)) copy.style.overflow = "hidden";
-			// What names or leads to something of that Pi, or is only for who works the page.
-			for (const { name } of [...copy.attributes])
-				if (
-					/^(href|id|for|title|name|tabindex|nonce|aria-(?!hidden|current|pressed|selected|expanded|placeholder).*)$/.test(
-						name,
-					)
-				)
-					copy.removeAttribute(name);
-		}
-	const notes = document.createTreeWalker(body, NodeFilter.SHOW_COMMENT);
-	const found = [];
-	while (notes.nextNode()) found.push(notes.currentNode);
-	for (const note of found) note.remove();
-	// The booklet's own swatch shows the pattern of the page the scene is on.
-	const swatch = body.querySelector('[class*="book_swatch"]');
-	if (swatch !== null) swatch.textContent = "SWATCH";
-
-	// Ids say nothing to a rule but that they are there.
-	const markup = new XMLSerializer()
-		.serializeToString(body)
-		.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "0");
-	const attributes = [...document.documentElement.attributes]
-		.filter(({ name }) => name !== "data-color-scheme")
-		.map(({ name, value }) => `${name}="${value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`)
-		.join(" ");
-	// A browser writes a rule's attribute names small; in a picture, which is XML, they are as the markup has them.
-	const fonts = new Set(
-		[...live].map((element) => getComputedStyle(element).fontFamily.split(",")[0].replaceAll('"', "")),
-	);
-	const scene = { attributes, fonts: [...fonts], css: pruned(css.replaceAll("[viewbox", "[viewBox"), markup), markup };
+		if (sheet !== pattern) css += await used(sheet.cssRules, sheet.href ?? location.href, documents);
+	const markups = Object.keys(pages).map((name, at) => [name, bare(documents[at], css)]);
+	const parts = {
+		attributes,
+		fonts: [...new Set(all.flatMap(({ fonts }) => fonts))],
+		css: pruned(css, markups.map(([, markup]) => markup).join("")),
+	};
 	return [
-		"// A throwaway Pi Roam's page, all it shows made up: recorded by scene/record.js, not edited.",
+		"// Pages of a throwaway Pi Roam, all they show made up: recorded by scene/record.js, not edited.",
 		"",
 		"// biome-ignore format: a line for each part",
 		"export default {",
-		...Object.entries(scene).map(([name, text]) => `\t${name}: ${JSON.stringify(text)},`),
+		...Object.entries(parts).map(([name, part]) => `\t${name}: ${JSON.stringify(part)},`),
+		"\tpages: {",
+		...markups.map(([name, markup]) => `\t\t${name}: ${JSON.stringify(markup)},`),
+		"\t},",
 		"};",
 		"",
 	].join("\n");

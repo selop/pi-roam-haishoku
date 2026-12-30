@@ -3,7 +3,15 @@
 // that a pattern shows what it does the moment it is picked.
 
 import { Button, IconButton } from "@earendil-works/elanor-react";
-import { ArrowBackIcon, ChevronRightIcon, CloseIcon, ErrorLine, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
+import {
+	ArrowBackIcon,
+	ChevronRightIcon,
+	CloseIcon,
+	ErrorLine,
+	useHost,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./book.module.css";
@@ -29,6 +37,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const { t } = useMessages(messages);
 	const { worn, wear, error } = useWearing();
 	const scheme = useScheme();
+	const host = useHost();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const booklet = useRef<Booklet>(undefined);
@@ -48,6 +57,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 		const { opening: at, worn: wearing, scheme: theme } = now.current;
 		try {
 			const book = new Booklet(canvas.current!, { worn: wearing, scheme: theme }, lessMotion(), {
+				ask: (call) => host.root(call, BACKGROUND_CONTEXT),
 				onOpening: setOpening,
 				onPattern: (pattern, from) => now.current.wear(pattern, from),
 			});
@@ -61,7 +71,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			// No WebGL here: the buttons do without the picture.
 			setPicture(false);
 		}
-	}, []);
+	}, [host]);
 
 	useEffect(() => booklet.current?.dress({ worn, scheme }), [worn, scheme]);
 
