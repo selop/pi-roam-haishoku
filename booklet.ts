@@ -413,13 +413,11 @@ export class Booklet {
 				// Dressed anew meanwhile, it is no one's; else the pages that have it are printed again.
 				if (this.#over || pictures !== this.#pictures) continue;
 				for (const [name, texture] of this.#textures) {
-					const [opening, side] = name.split(" ") as [string, Side];
+					const [opening, side, scale] = name.split(" ") as [string, Side, string];
 					if (spotOf(Number(opening), side)?.pattern !== pattern) continue;
-					texture.dispose();
-					this.#textures.delete(name);
+					texture.image = drawPage(Number(opening), side, this.#dress, pictures, Number(scale));
+					texture.needsUpdate = true;
 				}
-				for (const turn of this.#turns) this.#paint(turn, SHARP);
-				this.#show();
 				this.#wake();
 			}
 		} catch (error) {

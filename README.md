@@ -45,22 +45,24 @@ sections with their order still come from it, so what is said above about the li
 `theme.ts` makes a style sheet for Pi Roam's design tokens and Ultimate's from a pattern; `wearing.ts` puts it on the
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
 the book in three.js, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it. `picture.ts` has the browser lay out the
-recorded Pi Roam of `scene/scene.ts` in the very style sheet `theme.ts` gives the real page, as an SVG picture that goes
+recorded Pi Roam of `scene/` in the very style sheet `theme.ts` gives the real page, as an SVG picture that goes
 onto the leaf. That takes about 40 ms a page, so the pages next to the open ones are made ahead, and `preview.ts` draws
-plain shapes until one is there and on leaves that fly past. three.js and the scene come with every page's first load, as a
+plain shapes until one is there and on leaves that fly past. three.js and the scenes come with every page's first load, as a
 plugin's page code can't be loaded later.
 
-## The scene
+## The scenes
 
-`scene/scene.ts` is the page of a throwaway Pi Roam 1.12.0 with Ultimate 2027.1.4: its markup and the style rules that
-match in it, about 200 kB, 34 kB compressed. It shows that look also where Ultimate isn't installed, and stays as it was
-recorded when Pi Roam changes. To record it anew, start a Pi of its own (`pi-roam start --dir <empty folder> --port 0`)
-with this plugin, fill it with made-up projects and a chat, open that chat at least 768 px wide, wearing no pattern, and
-run `scene/record.js` and `await record()` in the browser's console: the answer is the file. Never record a Pi you use.
+`scene/plain.ts` is the page of a throwaway Pi Roam 1.12.0, `scene/ultimate.ts` that of one with Ultimate 2027.1.4: their
+markup and the style rules that match in it. The booklet shows the one that looks like the page around it. Together they add
+about 55 kB, compressed, to a page's first load. They stay as they were recorded when Pi Roam changes.
 
-The markup, rules and icons in it are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser) and
-Google's Material Symbols (Apache 2.0). In this recording the head of the side chat, one tab and a button were taken out for
-room.
+To record one anew, start a Pi of its own (`pi-roam start --dir <empty folder> --port 0`) with this plugin, fill it with
+made-up projects and a chat, open that chat at least 768 px wide, wearing no pattern, and run `scene/record.js` and
+`await record()` in the browser's console: the answer is the file. Never record a Pi you use. For these two the sidebar was
+made narrower, and in Ultimate's the head of the side chat, one tab and a button were taken out for room.
+
+The markup, rules and icons are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser) and
+Google's Material Symbols (Apache 2.0).
 
 ## Develop
 

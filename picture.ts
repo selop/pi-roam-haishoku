@@ -1,9 +1,10 @@
-// A page of a throwaway Pi Roam as a picture: its recorded markup and rules (scene/scene.ts), dressed by the very style
+// A page of a throwaway Pi Roam as a picture: its recorded markup and rules (scene/), dressed by the very style
 // sheet the page around the booklet would wear, laid out and drawn by the browser. An SVG picture is a document of its
 // own: it runs no script, asks for nothing, and shares no style with the page. So its fonts have to be in it.
 
 import { WINDOW } from "./preview.ts";
-import { SCENE } from "./scene/scene.ts";
+import PLAIN from "./scene/plain.ts";
+import ULTIMATE from "./scene/ultimate.ts";
 import { type Scheme, styleOf } from "./theme.ts";
 
 const escaped = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
@@ -14,40 +15,52 @@ function base64(bytes: Uint8Array): string {
 	return btoa(text);
 }
 
-/** The page's font faces the scene is set in, their files within. */
-async function fontsOfScene(): Promise<string> {
+type Scene = typeof PLAIN;
+
+/** The font faces `scene` is set in, as the page has them, their files within. */
+async function facesOf(scene: Scene): Promise<string> {
 	const faces: Promise<string>[] = [];
 	for (const sheet of document.styleSheets)
 		for (const rule of sheet.cssRules) {
 			if (!(rule instanceof CSSFontFaceRule)) continue;
-			const family = rule.style.getPropertyValue("font-family").replaceAll(/["']/g, "");
-			const file = /url\(["']?([^"')]+)/.exec(rule.style.getPropertyValue("src"))?.[1];
-			if (file === undefined || !family.endsWith("Variable") || !SCENE.css.includes(family)) continue;
+			const said = (name: string) => rule.style.getPropertyValue(name);
+			const file = /url\(["']?([^"')]+)/.exec(said("src"))?.[1];
+			if (file === undefined || !scene.fonts.includes(said("font-family").replaceAll(/["']/g, ""))) continue;
+			// Of a family's files only the one with the letters in it: the scene has no others, and nothing slanted.
+			if (said("font-style") === "italic" || !/^$|\bU\+20-7E\b/i.test(said("unicode-range"))) continue;
 			faces.push(
 				fetch(new URL(file, sheet.href ?? location.href))
 					.then((answer) => answer.arrayBuffer())
 					.then((font) => {
-						const source = `url(data:font/woff2;base64,${base64(new Uint8Array(font))})`;
-						return `@font-face{font-family:"${family}";font-weight:${rule.style.getPropertyValue("font-weight")};src:${source}}`;
+						const source = `src:url(data:font/woff2;base64,${base64(new Uint8Array(font))});`;
+						return rule.cssText.replace(/src:[^;]+;/, source);
 					}),
 			);
 		}
 	return (await Promise.all(faces)).join("");
 }
 
-let fonts: Promise<string> | undefined;
+/** The scene that looks like the page around the booklet, set in its fonts: Ultimate's look has a measure of its own. */
+async function choose(): Promise<{ readonly scene: Scene; readonly faces: string }> {
+	const ultimate = getComputedStyle(document.documentElement).getPropertyValue("--u-cell") !== "";
+	const scene: Scene = ultimate ? ULTIMATE : PLAIN;
+	return { scene, faces: await facesOf(scene) };
+}
+
+let chosen: ReturnType<typeof choose> | undefined;
 
 /** Pi Roam's page dressed in `colors`, `width` pixels wide. */
 export async function pictureOf(colors: readonly string[], scheme: Scheme, width: number): Promise<HTMLCanvasElement> {
-	fonts ??= fontsOfScene();
-	const { attributes, css, markup } = SCENE;
+	chosen ??= choose();
+	const { scene, faces } = await chosen;
+	const { attributes, css, markup } = scene;
 	// Safari leaves out what waits to be scrolled to (`content-visibility`), also where it is in sight.
 	// Laid out larger, not scaled: Safari leaves what is positioned behind when a picture's content is scaled.
 	const height = Math.round((width * WINDOW.height) / WINDOW.width);
 	const zoom = width / WINDOW.width;
 	const high = `${WINDOW.height}px`;
 	const style =
-		(await fonts) +
+		faces +
 		css.replaceAll(/100[dsl]?vh/g, high) +
 		`:root{color-scheme:${scheme}}*{animation:none!important;transition:none!important;content-visibility:visible!important}` +
 		`html{display:block;zoom:${zoom};height:${high};background:var(--semantic-color-background-canvas)}` +

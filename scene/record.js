@@ -1,4 +1,4 @@
-// Records the Pi Roam page it runs in as the scene the booklet's pages show (scene/scene.ts): its markup without what
+// Records the Pi Roam page it runs in as a scene the booklet's pages show (scene/ultimate.ts, scene/plain.ts): its markup without what
 // isn't seen, and the style rules that match in it. Run it in the page of a throwaway Pi whose projects, chats and people
 // are made up, at least 768 px wide, wearing no pattern; it answers the file's text. See README.md, "The scene".
 
@@ -93,14 +93,17 @@ async function record() {
 		.map(({ name, value }) => `${name}="${value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`)
 		.join(" ");
 	// A browser writes a rule's attribute names small; in a picture, which is XML, they are as the markup has them.
-	const scene = { attributes, css: pruned(css.replaceAll("[viewbox", "[viewBox"), markup), markup };
+	const fonts = new Set(
+		[...live].map((element) => getComputedStyle(element).fontFamily.split(",")[0].replaceAll('"', "")),
+	);
+	const scene = { attributes, fonts: [...fonts], css: pruned(css.replaceAll("[viewbox", "[viewBox"), markup), markup };
 	return [
 		"// A throwaway Pi Roam's page, all it shows made up: recorded by scene/record.js, not edited.",
 		"",
 		"// biome-ignore format: a line for each part",
-		"export const SCENE = {",
+		"export default {",
 		...Object.entries(scene).map(([name, text]) => `\t${name}: ${JSON.stringify(text)},`),
-		"} as const;",
+		"};",
 		"",
 	].join("\n");
 }

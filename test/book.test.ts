@@ -5,7 +5,8 @@ import { COLORS, PATTERNS } from "../data.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
 import { PAGE, spotOf } from "../pages.ts";
 import { drawPreview } from "../preview.ts";
-import { SCENE } from "../scene/scene.ts";
+import PLAIN from "../scene/plain.ts";
+import ULTIMATE from "../scene/ultimate.ts";
 import { OPENINGS, openingOf } from "../sections.ts";
 import { lookOf, type Scheme } from "../theme.ts";
 
@@ -68,10 +69,14 @@ it("draws a preview in colours the theme has, for every pattern", () => {
 	);
 });
 
-it("shows a scene that leads nowhere and has the parts a pattern dresses", () => {
-	assert.doesNotMatch(SCENE.markup, /href=|https?:\/\/(?!www\.w3\.org)|[0-9a-f]{8}-[0-9a-f]{4}-/);
-	for (const part of ["data-coding-sidebar", "data-ultimate-bar", "data-ultimate-rail", ">SWATCH<"])
-		assert.ok(SCENE.markup.includes(part), part);
+it("shows scenes that lead nowhere and have the parts a pattern dresses", () => {
+	for (const [scene, parts] of [
+		[PLAIN, ["data-coding-sidebar"]],
+		[ULTIMATE, ["data-coding-sidebar", "data-ultimate-bar", "data-ultimate-rail"]],
+	] as const) {
+		assert.doesNotMatch(scene.markup, /href=|https?:\/\/(?!www\.w3\.org)|[0-9a-f]{8}-[0-9a-f]{4}-/);
+		for (const part of [...parts, ">SWATCH<"]) assert.ok(scene.markup.includes(part), part);
+	}
 });
 
 it("reads in every pattern, light and dark, on the page and in the sidebar", () => {
