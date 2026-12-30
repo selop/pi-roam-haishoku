@@ -1,8 +1,8 @@
 // The booklet's pages, drawn onto canvases in millimetres: a small Pi Roam on each, dressed in the page's pattern
-// (preview.ts), with the pattern's number and colours under it.
+// (picture.ts, and preview.ts until that is there), with the pattern's number and colours under it.
 
 import { COLORS, type Color, PATTERNS } from "./data.ts";
-import { drawPreview } from "./preview.ts";
+import { drawPreview, WINDOW } from "./preview.ts";
 import { OPENINGS, type Opening, SECTIONS } from "./sections.ts";
 import type { Scheme } from "./theme.ts";
 
@@ -29,6 +29,9 @@ const EN = 'Optima, Candara, "Gill Sans", "Noto Sans", sans-serif';
 /** What the pages wear: the pattern sealed, and the theme the previews are in. */
 export type Dress = { readonly worn: number; readonly scheme: Scheme };
 
+/** The pictures of Pi Roam that are there, by pattern. */
+export type Pictures = ReadonlyMap<number, CanvasImageSource>;
+
 /** What the cover wears while the page wears nothing. */
 const PLAIN = ["#c65f10", "#f9b900", "#008c86", "#c9b896", "#006c92"];
 
@@ -37,14 +40,16 @@ export const colorsOf = (pattern: number): readonly Color[] =>
 
 export const hexesOf = (pattern: number): readonly string[] => colorsOf(pattern).map(([hex]) => hex);
 
-/** The height of a preview; what is left of its spot is the line with its number and colours. */
-const PREVIEW = 113;
+/** A page's preview; what is left of its spot is the line with its number and colours. */
+export const PREVIEW = { width: 88, height: (88 * WINDOW.height) / WINDOW.width } as const;
 
 /** The pattern page `side` of `opening` shows, if any, and where: a little out of the gutter, where the leaf bends. */
 export function spotOf(opening: number, side: Side): Spot | undefined {
 	const shown = OPENINGS[opening];
 	const pattern = shown?.kind === "patterns" ? shown.patterns[side === "left" ? 0 : 1] : undefined;
-	return pattern === undefined ? undefined : { pattern, x: side === "left" ? 7 : 10, y: 13, w: 88, h: PREVIEW + 10 };
+	return pattern === undefined
+		? undefined
+		: { pattern, x: side === "left" ? 7 : 10, y: 13, w: PREVIEW.width, h: PREVIEW.height + 10 };
 }
 
 function text(
@@ -90,16 +95,23 @@ function seal(pen: Pen, x: number, y: number) {
 	pen.restore();
 }
 
-function drawPattern(pen: Pen, { pattern, x, y, w }: Spot, { worn, scheme }: Dress) {
+function drawPattern(pen: Pen, { pattern, x, y, w }: Spot, { worn, scheme }: Dress, pictures: Pictures) {
 	const colors = hexesOf(pattern);
-	drawPreview(pen, colors, scheme, x, y, w, PREVIEW);
+	const picture = pictures.get(pattern);
+	pen.save();
+	pen.beginPath();
+	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
+	pen.clip();
+	if (picture === undefined) drawPreview(pen, colors, scheme, x, y, w);
+	else pen.drawImage(picture, x, y, w, PREVIEW.height);
+	pen.restore();
 	// A light page would end in the paper without an edge.
 	pen.strokeStyle = "#b4b4bd";
 	pen.lineWidth = 0.15;
 	pen.beginPath();
-	pen.roundRect(x, y, w, PREVIEW, 1.15);
+	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
 	pen.stroke();
-	const foot = y + PREVIEW + 4;
+	const foot = y + PREVIEW.height + 4;
 	text(pen, String(pattern).padStart(3, "0"), x, foot + 4.4, 5, { color: "#55555e", spacing: 0.2 });
 	for (const [at, hex] of colors.entries()) swatch(pen, hex, x + 13 + at * 7, foot, 7, 5);
 	if (pattern === worn) seal(pen, x + w - 4, foot + 2.6);
@@ -135,10 +147,10 @@ function drawEnd(pen: Pen) {
 	for (const [at, line] of words.entries()) text(pen, line, 16, 74 + at * 5.6, 3.6, { color: "#55555e" });
 }
 
-function drawSide(pen: Pen, opening: number, side: Side, dress: Dress) {
+function drawSide(pen: Pen, opening: number, side: Side, dress: Dress, pictures: Pictures) {
 	const shown = OPENINGS[opening];
 	const spot = spotOf(opening, side);
-	if (spot !== undefined) drawPattern(pen, spot, dress);
+	if (spot !== undefined) drawPattern(pen, spot, dress, pictures);
 	if (shown?.kind === "patterns" && side === "left") drawIndex(pen, shown);
 	else if (shown?.kind === "title" && side === "right") drawTitle(pen);
 	else if (shown?.kind === "end" && side === "left") drawEnd(pen);
@@ -156,7 +168,13 @@ function sheet(scale: number): { readonly canvas: HTMLCanvasElement; readonly pe
 }
 
 /** Page `side` of `opening` at `scale` pixels to the millimetre. */
-export function drawPage(opening: number, side: Side, dress: Dress, scale: number): HTMLCanvasElement {
+export function drawPage(
+	opening: number,
+	side: Side,
+	dress: Dress,
+	pictures: Pictures,
+	scale: number,
+): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
 	// The paper is thin: on a page without a preview, whose colours it would change, the other side of the leaf shows
 	// through, faintly and mirrored.
@@ -165,10 +183,10 @@ export function drawPage(opening: number, side: Side, dress: Dress, scale: numbe
 		pen.globalAlpha = 0.05;
 		pen.translate(PAGE.width, 0);
 		pen.scale(-1, 1);
-		drawSide(pen, side === "right" ? opening + 1 : opening - 1, side === "right" ? "left" : "right", dress);
+		drawSide(pen, side === "right" ? opening + 1 : opening - 1, side === "right" ? "left" : "right", dress, pictures);
 		pen.restore();
 	}
-	drawSide(pen, opening, side, dress);
+	drawSide(pen, opening, side, dress, pictures);
 	return canvas;
 }
 

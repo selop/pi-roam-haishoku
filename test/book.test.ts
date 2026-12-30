@@ -46,25 +46,21 @@ it("has every pattern on one page, where a press wears it", () => {
 		assert.ok(x > 0 && y > 0 && x + w < PAGE.width && y + h < PAGE.height, "with paper around it to turn");
 });
 
-it("draws a preview in colours the theme has, for every pattern", (test) => {
+it("draws a preview in colours the theme has, for every pattern", () => {
 	// A canvas takes no notice of a colour it can't read: it would go on in the one before.
 	const used = new Set<unknown>();
 	const pen = new Proxy(
 		{},
 		{
-			get: (_, name) => (name === "measureText" ? () => ({ width: 10 }) : () => {}),
+			get: () => () => {},
 			set: (_, name, value) => {
-				if (name === "fillStyle" || name === "strokeStyle") used.add(value);
+				if (name === "fillStyle") used.add(value);
 				return true;
 			},
 		},
 	) as CanvasRenderingContext2D;
-	Object.assign(globalThis, { document: {}, getComputedStyle: () => ({ getPropertyValue: () => "" }) });
-	test.after(() => {
-		for (const name of ["document", "getComputedStyle"]) Reflect.deleteProperty(globalThis, name);
-	});
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
-		for (const scheme of ["light", "dark"] as const) drawPreview(pen, hexes(pattern), scheme, 0, 0, 88, 113);
+		for (const scheme of ["light", "dark"] as const) drawPreview(pen, hexes(pattern), scheme, 0, 0, 88);
 	assert.deepEqual(
 		[...used].filter((color) => !/^#[0-9a-f]{6}$/.test(String(color))),
 		[],

@@ -4,7 +4,8 @@
 
 import * as THREE from "three";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
-import { type Dress, drawCover, drawPage, hexesOf, PAGE, type Side, spotOf } from "./pages.ts";
+import { type Dress, drawCover, drawPage, hexesOf, PAGE, PREVIEW, type Side, spotOf } from "./pages.ts";
+import { pictureOf } from "./picture.ts";
 import { OPENINGS } from "./sections.ts";
 
 export type BookletEvents = {
@@ -206,6 +207,10 @@ export class Booklet {
 	readonly #back: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
 	readonly #edges = [edgeTexture(false), edgeTexture(true)] as const;
 	readonly #textures = new Map<string, THREE.CanvasTexture>();
+	/** The pictures for the pages open and those a leaf away, by pattern, in the dress worn now. */
+	#pictures = new Map<number, HTMLCanvasElement>();
+	#picturing = false;
+	#over = false;
 	readonly #resize: ResizeObserver;
 	readonly #ray = new THREE.Raycaster();
 	readonly #turns: Turn[] = [];
@@ -286,6 +291,7 @@ export class Booklet {
 		}
 		this.#events.onOpening(opening);
 		this.#wake();
+		void this.#picture();
 	}
 
 	/** Turns to `opening`: one leaf to the next one, a riffle of a few to one far off. */
@@ -330,6 +336,7 @@ export class Booklet {
 	/** Prints everything anew: the pattern worn has the seal and the cover, the previews are in the theme's scheme. */
 	dress(dress: Dress) {
 		if (dress.worn === this.#dress.worn && dress.scheme === this.#dress.scheme) return;
+		if (dress.scheme !== this.#dress.scheme) this.#pictures = new Map();
 		this.#dress = dress;
 		for (const texture of this.#textures.values()) texture.dispose();
 		this.#textures.clear();
@@ -341,6 +348,7 @@ export class Booklet {
 	}
 
 	dispose() {
+		this.#over = true;
 		cancelAnimationFrame(this.#frame);
 		this.#resize.disconnect();
 		this.#canvas.removeEventListener("pointerdown", this.#down);
@@ -373,12 +381,54 @@ export class Booklet {
 		const name = (of: number) => `${opening} ${side} ${of}`;
 		const known = this.#textures.get(name(SHARP)) ?? this.#textures.get(name(scale));
 		if (known !== undefined) return known;
-		const texture = this.#textureOf(drawPage(opening, side, this.#dress, scale));
+		const texture = this.#textureOf(drawPage(opening, side, this.#dress, this.#pictures, scale));
 		this.#textures.set(name(scale), texture);
 		return texture;
 	}
 
-	/** Lets go of the pictures nothing shows, once nothing moves. */
+	/** The patterns that need a picture: those shown first, then those the next leaf either way brings. */
+	#near(): readonly number[] {
+		const at = this.#cover < 1 ? this.#then : this.#opening;
+		return [at, at + 1, at - 1].flatMap((opening) =>
+			(["left", "right"] as const).flatMap((side) => spotOf(opening, side)?.pattern ?? []),
+		);
+	}
+
+	/** Makes the pictures that are missing, one after the other and none while a leaf is in the air. */
+	async #picture() {
+		if (this.#picturing) return;
+		this.#picturing = true;
+		try {
+			for (;;) {
+				const pattern = this.#near().find((near) => !this.#pictures.has(near));
+				if (this.#over || pattern === undefined || this.#turns.some((turn) => turn !== this.#lifted)) {
+					this.#picturing = false;
+					return;
+				}
+				const pictures = this.#pictures;
+				pictures.set(
+					pattern,
+					await pictureOf(hexesOf(pattern), this.#dress.scheme, Math.round(PREVIEW.width * SHARP)),
+				);
+				// Dressed anew meanwhile, it is no one's; else the pages that have it are printed again.
+				if (this.#over || pictures !== this.#pictures) continue;
+				for (const [name, texture] of this.#textures) {
+					const [opening, side] = name.split(" ") as [string, Side];
+					if (spotOf(Number(opening), side)?.pattern !== pattern) continue;
+					texture.dispose();
+					this.#textures.delete(name);
+				}
+				for (const turn of this.#turns) this.#paint(turn, SHARP);
+				this.#show();
+				this.#wake();
+			}
+		} catch (error) {
+			// The shapes stay (preview.ts), and it isn't tried again.
+			reportError(error);
+		}
+	}
+
+	/** Lets go of the pages nothing shows, once nothing moves. */
 	#tidy() {
 		const shown = new Set<THREE.Texture | null>([this.#left.top.material.map, this.#right.top.material.map]);
 		for (const { leaf } of this.#turns) shown.add(leaf.front.map).add(leaf.back.map);
@@ -387,6 +437,9 @@ export class Booklet {
 				texture.dispose();
 				this.#textures.delete(name);
 			}
+		const near = new Set(this.#near());
+		for (const pattern of this.#pictures.keys()) if (!near.has(pattern)) this.#pictures.delete(pattern);
+		void this.#picture();
 	}
 
 	/** Paints a leaf: its right side is the earlier opening's, its left side the later one's. */
