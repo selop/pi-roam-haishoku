@@ -6,7 +6,8 @@ through its 233 patterns, press one, and the page wears it: the sidebar, the but
 ## For people
 
 - **Open it** by the swatch in the title bar, the command "Open the color booklet", or your settings, Preferences,
-  Appearance.
+  Appearance. In a chat on a phone Ultimate's tabs take the title bar: press your initial at its end, and the swatch is
+  there, with its name beside it.
 - **Turn a page:** press beside a pattern, drag the leaf, use ← and →, or the arrows below the book. The months and
   sections below riffle straight to theirs.
 - **Wear a pattern:** press it on the page or below the book. The seal 着 marks it. **Take it off** gives Pi Roam's own
@@ -19,8 +20,8 @@ through its 233 patterns, press one, and the page wears it: the sidebar, the but
 The strongest colour fills the buttons as printed. The one most unlike it is the sidebar, brought to a lightness that
 words read on; a light page may so have a dark sidebar. The palest tints a light page, the deepest a dark one. The whole
 pattern, as printed, runs down the sidebar's edge. Words and code keep a colour's hue and move in lightness until they have
-a contrast of 4.5:1; the tests check that for each pattern, light and dark. What says a state stays green, amber, red or
-blue.
+a contrast of 4.5:1; the tests check that for each pattern, light and dark. So do the names and initials of Ultimate's
+projects, each in its own hue. What says a state stays green, amber, red or blue.
 
 ## Where the patterns come from
 

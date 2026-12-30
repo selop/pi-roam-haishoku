@@ -142,6 +142,16 @@
 	block-size: 1rem;
 }
 
+/* In the title bar the swatch stands alone. In a sheet or a menu of what the bar has no room for it says what it is. */
+.words {
+	display: none;
+}
+
+[role="dialog"] .words {
+	display: inline;
+	margin-inline-start: 0.5rem;
+}
+
 .sections {
 	position: relative;
 	display: flex;
