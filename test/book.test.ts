@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { contrast } from "../color.ts";
+import { contrast, hex } from "../color.ts";
 import { COLORS, PATTERNS } from "../data.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
 import { OPENINGS, openingOf } from "../sections.ts";
@@ -82,6 +82,26 @@ it("reads in every pattern, light and dark, on the page and in the sidebar", () 
 				for (const fill of fills)
 					check("--semantic-color-text-on-primary-fill", `--semantic-color-background-fill-${fill}`);
 			}
+		}
+	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
+});
+
+it("reads in every hue a project of Ultimate's can have", () => {
+	const poor: string[] = [];
+	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
+		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
+			const { values, projects } = lookOf(hexes(pattern), scheme).sidebar;
+			for (const [which, { name, tile }] of Object.entries(projects))
+				for (let h = 0; h < 360; h += 10) {
+					const check = (what: string, color: string, ground: string) => {
+						const reads = contrast(color, values[ground]!);
+						if (!(reads >= 4.5))
+							poor.push(`${pattern} ${scheme} ${which} ${what} hue ${h} on ${ground} ${reads}`);
+					};
+					check("name", hex({ ...name, h }), "--u-sidebar");
+					check("name", hex({ ...name, h }), "--u-accent");
+					check("tile", hex({ ...tile, h }), "--u-sidebar");
+				}
 		}
 	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
 });

@@ -1,7 +1,8 @@
 // A pattern's colours as the page's: which colour does what, in light and in dark, as values for Pi Roam's design tokens
 // (`--semantic-*`) and Ultimate's (`--u-*`, its look's own; without Ultimate they go nowhere). The buttons are the
 // pattern's strongest colour as printed. What is read, a word or a line of code, keeps its hue and moves in lightness until
-// it reads on every ground it stands on (WCAG AA). What says a state stays green, amber, red or blue.
+// it reads on every ground it stands on (WCAG AA), and so do the names of Ultimate's projects, each in a hue of its own.
+// What says a state stays green, amber, red or blue.
 
 import { contrast, hex, inkOn, type Lch, lch, readable } from "./color.ts";
 
@@ -178,10 +179,42 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 	};
 }
 
+/** A colour for any hue. */
+type Tone = Omit<Lch, "h">;
+
+/** A project of Ultimate's in the sidebar: its name, and the tile that has its initials in the sidebar's colour. */
+type ProjectTones = { readonly name: Tone; readonly tile: Tone };
+
+/** Ultimate's own tones: the open project's, and the dimmer ones of the others. */
+const PROJECT: Readonly<Record<Scheme, Readonly<Record<"open" | "other", ProjectTones>>>> = {
+	light: {
+		open: { name: { l: 0.45, c: 0.12 }, tile: { l: 0.48, c: 0.12 } },
+		other: { name: { l: 0.5, c: 0.1 }, tile: { l: 0.54, c: 0.1 } },
+	},
+	dark: {
+		open: { name: { l: 0.8, c: 0.1 }, tile: { l: 0.72, c: 0.1 } },
+		other: { name: { l: 0.72, c: 0.08 }, tile: { l: 0.59, c: 0.075 } },
+	},
+};
+
+const HUES = Array.from({ length: 24 }, (_, at) => at * 15);
+
+/** `tone` as near to itself as it reads in every hue with `least` contrast on each of `grounds`. */
+function toneOn(tone: Tone, grounds: readonly string[], scheme: Scheme, least: number): Tone {
+	let { l } = tone;
+	const reads = (h: number) => grounds.every((ground) => contrast(hex({ ...tone, l, h }), ground) >= least);
+	while (l > 0 && l < 1 && !HUES.every(reads)) l += scheme === "dark" ? 0.01 : -0.01;
+	return { ...tone, l };
+}
+
 export type Look = {
 	readonly page: Values;
 	/** The sidebar stands on a ground of its own, and may be dark beside a light page. */
-	readonly sidebar: { readonly scheme: Scheme; readonly values: Values };
+	readonly sidebar: {
+		readonly scheme: Scheme;
+		readonly values: Values;
+		readonly projects: Readonly<Record<"open" | "other", ProjectTones>>;
+	};
 };
 
 /** How the page looks in `scheme` with `colors`, a pattern's as printed. */
@@ -200,9 +233,21 @@ export function lookOf(colors: readonly string[], scheme: Scheme): Look {
 	);
 	const sidebar = deep ? "dark" : "light";
 	const values = valuesOn(ground, sidebar, roles);
+	// A row's fill, hovered, open or pressed, lies between these two.
+	const rows = [ground, values["--u-accent"]!];
+	const tones = ({ name, tile }: ProjectTones, least: number): ProjectTones => ({
+		name: toneOn(name, rows, sidebar, least),
+		tile: toneOn(tile, [ground], sidebar, least),
+	});
+	const { open, other } = PROJECT[sidebar];
 	return {
 		page: { ...valuesOn(page, scheme, roles), "--u-sidebar": ground },
-		sidebar: { scheme: sidebar, values: { ...values, "--u-sidebar": ground } },
+		sidebar: {
+			scheme: sidebar,
+			values: { ...values, "--u-sidebar": ground },
+			// The open one stands out from the others in every pattern.
+			projects: { open: tones(open, 5), other: tones(other, 4.7) },
+		},
 	};
 }
 
@@ -218,6 +263,21 @@ const BESIDE = `:is(${SIDEBAR},[data-ultimate-bar])`;
 /** The root, more specific than any look's own rule for it, so that the order of the style sheets doesn't matter. */
 const ROOT = ":root:root:root:root";
 
+const toned = ({ l, c }: Tone): string => `oklch(${l.toFixed(2)} ${c} var(--hue))`;
+
+/** Ultimate's list of projects in the sidebar at `place`, which declares colours of its own within. */
+function projectsIn(place: string, { open, other }: Look["sidebar"]["projects"]): string {
+	const colours = (project: string, sign: string, { name, tile }: ProjectTones) =>
+		`${place} ${project}>:first-child [data-coding-row-name]{color:${toned(name)}}` +
+		`${place} ${sign}{--colour:${toned(tile)}}`;
+	return (
+		// Its purple, amber and red give way to the pattern's.
+		`${place} [data-ultimate-rail] *{--u-brand:inherit;--u-amber:inherit;--semantic-color-text-negative:inherit}` +
+		colours("[data-ultimate-project]", "[data-ultimate-project-sign]", other) +
+		colours("[data-ultimate-project][data-ultimate-here]", "[data-ultimate-project-sign]:not([data-quiet])", open)
+	);
+}
+
 /** The style sheet that dresses the page in `colors`: light and dark, by the person's theme, else the device's. */
 export function styleOf(colors: readonly string[]): string {
 	const share = 100 / colors.length;
@@ -231,8 +291,10 @@ export function styleOf(colors: readonly string[]): string {
 				sidebar.values,
 				`color-scheme:${sidebar.scheme};color:var(--semantic-color-text-primary);`,
 			) +
-			// The pattern as printed, a band down the sidebar's edge as on the fore edge of the book.
-			`${root} ${SIDEBAR}{background:linear-gradient(${bands}) 100% 0/4px 100% no-repeat,${sidebar.values["--u-sidebar"]}}`
+			// The pattern as printed, a band down the sidebar's edge as on the fore edge of the book. It is the border, so no
+			// row covers it, it doesn't scroll, and nothing is pressed there. On a desktop its last pixel is under the splitter.
+			`${root} ${SIDEBAR}{background:${sidebar.values["--u-sidebar"]};border:0 solid;border-inline-end-width:5px;border-image:linear-gradient(${bands}) 0 1}` +
+			projectsIn(`${root} ${SIDEBAR}`, sidebar.projects)
 		);
 	};
 	return `${rules("light", ROOT)}${rules("dark", `${ROOT}[data-color-scheme="dark"]`)}@media (prefers-color-scheme:dark){${rules("dark", `${ROOT}:not([data-color-scheme])`)}}`;
