@@ -61,7 +61,7 @@ function Swatch({ pattern }: { readonly pattern: number }) {
 	);
 }
 
-/** On every page, in the title bar. */
+/** On every page, in the title bar; where that has no room, in the sheet or menu it keeps the rest in, there with words. */
 function BookButton() {
 	const { t } = useMessages(messages);
 	const [worn] = usePreference(Worn);
@@ -72,6 +72,7 @@ function BookButton() {
 		<TitleBarItem id={colorsPlugin.id("button")}>
 			<ButtonLink aria-label={label} hierarchy="tertiary" href={href(BookRoute)} semantic="neutral" title={label}>
 				<Swatch pattern={worn} />
+				<span className={styles.words}>{label}</span>
 			</ButtonLink>
 		</TitleBarItem>
 	);

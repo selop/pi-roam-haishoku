@@ -142,7 +142,7 @@ function drawEnd(pen: Pen) {
 		"(shikifucodex.com) transcribed from",
 		"the book Seigensha printed in 2020.",
 		"",
-		"The pages are this plugin's own.",
+		"The pages show a made-up Pi Roam.",
 	];
 	for (const [at, line] of words.entries()) text(pen, line, 16, 74 + at * 5.6, 3.6, { color: "#55555e" });
 }

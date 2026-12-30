@@ -1,15 +1,16 @@
 # Color combinations
 
 A booklet after Sanzo Wada's second dictionary of color combinations (配色事典 応用編) opens over any page of Pi Roam. Leaf
-through it: each page shows a small Pi Roam dressed in one of its 233 patterns. Press one, and the page around you wears
+through it: each page shows Pi Roam's own page dressed in one of its 233 patterns. Press one, and the page around you wears
 it: the sidebar, the buttons, the links, the code.
 
 ## For people
 
 - **Open it** by the swatch in the title bar, the command "Open the color booklet", or your settings, Preferences,
-  Appearance.
-- **See a pattern** before you wear it: its page is a small Pi Roam in the colours the real one gets, light or dark as
-  your theme is. Its projects and its chat are made up.
+  Appearance. In a chat on a phone Ultimate's tabs take the title bar: press your initial at its end, and the swatch is
+  there, with its name beside it.
+- **See a pattern** before you wear it: its page shows Pi Roam's own page wearing it, light or dark as your theme
+  is. It is a recorded one, whose projects and chats are made up, so nothing on it can be pressed and nothing is yours.
 - **Turn a page:** press beside a preview, drag the leaf, use ← and →, or the arrows below the book. The months and
   sections below riffle straight to theirs.
 - **Wear a pattern:** press its preview, or its number below the book. The seal 着 marks it. **Take it off** gives
@@ -23,8 +24,8 @@ it: the sidebar, the buttons, the links, the code.
 The strongest colour fills the buttons as printed. The one most unlike it is the sidebar, brought to a lightness that
 words read on; a light page may so have a dark sidebar. The palest tints a light page, the deepest a dark one. The whole
 pattern, as printed, runs down the sidebar's edge. Words and code keep a colour's hue and move in lightness until they have
-a contrast of 4.5:1; the tests check that for each pattern, light and dark. What says a state stays green, amber, red or
-blue.
+a contrast of 4.5:1; the tests check that for each pattern, light and dark. So do the names and initials of Ultimate's
+projects, each in its own hue. What says a state stays green, amber, red or blue.
 
 ## Where the patterns come from
 
@@ -36,16 +37,30 @@ among the carpets, where the data has them among the clothes, so that section be
 book isn't checked.
 
 The booklet keeps the manner of a small Japanese colour book: paper, a thumb index, a seal. What stands on its cover and
-pages is this plugin's own; the printed book's pages and pictures aren't reproduced. The patterns, their numbers and the
+pages is Pi Roam and this plugin's own; the printed book's pages and pictures aren't reproduced. The patterns, their numbers and the
 sections with their order still come from it, so what is said above about the license holds as before.
 
 ## How it works
 
 `theme.ts` makes a style sheet for Pi Roam's design tokens and Ultimate's from a pattern; `wearing.ts` puts it on the
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
-the book in three.js, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it. `preview.ts` draws the small Pi Roam
-on a page's canvas, with the values `theme.ts` gives the real page, so a change there shows in both. three.js comes with
-every page's first load, as a plugin's page code can't be loaded later.
+the book in three.js, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it. `picture.ts` has the browser lay out the
+recorded Pi Roam of `scene/scene.ts` in the very style sheet `theme.ts` gives the real page, as an SVG picture that goes
+onto the leaf. That takes about 40 ms a page, so the pages next to the open ones are made ahead, and `preview.ts` draws
+plain shapes until one is there and on leaves that fly past. three.js and the scene come with every page's first load, as a
+plugin's page code can't be loaded later.
+
+## The scene
+
+`scene/scene.ts` is the page of a throwaway Pi Roam 1.12.0 with Ultimate 2027.1.4: its markup and the style rules that
+match in it, about 200 kB, 34 kB compressed. It shows that look also where Ultimate isn't installed, and stays as it was
+recorded when Pi Roam changes. To record it anew, start a Pi of its own (`pi-roam start --dir <empty folder> --port 0`)
+with this plugin, fill it with made-up projects and a chat, open that chat at least 768 px wide, wearing no pattern, and
+run `scene/record.js` and `await record()` in the browser's console: the answer is the file. Never record a Pi you use.
+
+The markup, rules and icons in it are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser) and
+Google's Material Symbols (Apache 2.0). In this recording the head of the side chat, one tab and a button were taken out for
+room.
 
 ## Develop
 

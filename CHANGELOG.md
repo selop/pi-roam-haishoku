@@ -2,9 +2,12 @@
 
 ## [Unreleased]
 
-- Each page of the booklet shows a small Pi Roam in its pattern, light or dark as your theme is, so you see what a pattern
-  does before you wear it. The colour names, headings and drawings after the printed book are gone, and the cover is the
-  plugin's own.
+- Each page of the booklet shows Pi Roam's own page in its pattern, light or dark as your theme is, so you see what a
+  pattern does before you wear it. The colour names, headings and drawings after the printed
+  book are gone, and the cover is the plugin's own.
+- The pattern shows whole down the sidebar's edge, also beside projects and in a phone's drawer.
+- In Ultimate's list of projects the count badges wear the pattern, and names and initials read in every one.
+- On a phone the booklet's swatch, behind your initial in Ultimate's title bar, says what it is.
 
 ## [0.1.0]
 
