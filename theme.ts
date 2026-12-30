@@ -20,7 +20,25 @@ type Roles = {
 	readonly ink: Lch;
 	/** All that have a hue, the strongest first: code. */
 	readonly hues: readonly Lch[];
+	/** What neither the buttons nor the sidebar took: the grounds of further parts of the page. */
+	readonly parts: Readonly<Partial<Record<Part, Lch>>>;
 };
+
+/** What stands on a ground of its own once the pattern has a colour for it. A later one wins over an earlier. */
+const PARTS = {
+	/** What people wrote in a chat: in a pattern of three colours. */
+	messages: "[data-transcript-user]>[class*=bubble]",
+	/** What is open beside a chat: with four. */
+	beside: '[data-coding-view^="side:"]',
+	/** Of that, the terminals: with five. */
+	terminals: '[data-coding-view^="side:pi.terminals"]',
+	/** The files: with six. */
+	files: '[data-coding-view^="side:pi.files"]',
+	/** The message box: with seven. */
+	write: "[data-composer-field]",
+} as const;
+
+export type Part = keyof typeof PARTS;
 
 /** Below this chroma a colour is a grey, a white or a black. */
 const GREY = 0.03;
@@ -41,13 +59,32 @@ function rolesOf(colors: readonly string[]): Roles {
 		paper: tinted(byLight),
 		ink: tinted(byLight.toReversed()),
 		hues: hues.length > 0 ? hues : [lead],
+		parts: partsOf(byChroma.filter((color) => color !== lead && color !== second)),
 	};
+}
+
+/** Who gets which of `rest`, the strongest first: what is read long is pale, the terminal deep, what is small strong. */
+function partsOf(rest: readonly Lch[]): Roles["parts"] {
+	const left = [...rest];
+	const take = (better: (a: Lch, b: Lch) => number): Lch | undefined => {
+		const best = left.toSorted(better)[0];
+		if (best !== undefined) left.splice(left.indexOf(best), 1);
+		return best;
+	};
+	const strong = () => 0;
+	const beside = rest.length > 1 ? take((a, b) => b.l - a.l) : undefined;
+	const terminals = rest.length > 2 ? take((a, b) => a.l - b.l) : undefined;
+	const files = rest.length > 3 ? take((a, b) => b.l - a.l) : undefined;
+	return { messages: take(strong), beside, terminals, files, write: take(strong) };
 }
 
 type Values = Readonly<Record<string, string>>;
 
 /** What a state is said in, whatever the pattern. */
 const STATES = { success: 155, warning: 70, error: 25, amber: 60, news: 256 } as const;
+
+const mixed = (color: string, share: number, into = "transparent"): string =>
+	`color-mix(in oklab, ${color} ${share}%, ${into})`;
 
 /** Every value on `ground`, whose words are dark in the light scheme and light in the dark one. */
 function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: Roles): Values {
@@ -112,10 +149,10 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 		"--semantic-color-background-fill-secondary": secondary,
 		"--semantic-color-background-fill-secondary-hover": hover,
 		"--semantic-color-background-fill-secondary-active": step(0.12),
-		"--semantic-color-background-fill-ghost-neutral-hover": `color-mix(in oklab, ${hover} 60%, transparent)`,
+		"--semantic-color-background-fill-ghost-neutral-hover": mixed(hover, 60),
 		"--semantic-color-background-fill-ghost-neutral-active": hover,
-		"--semantic-color-background-fill-ghost-hover": `color-mix(in oklab, ${brand} 10%, transparent)`,
-		"--semantic-color-background-fill-ghost-active": `color-mix(in oklab, ${brand} 16%, transparent)`,
+		"--semantic-color-background-fill-ghost-hover": mixed(brand, 10),
+		"--semantic-color-background-fill-ghost-active": mixed(brand, 16),
 		"--semantic-color-background-fill-primary": fill,
 		"--semantic-color-background-fill-primary-hover": pressed(0.035),
 		"--semantic-color-background-fill-primary-active": pressed(0.07),
@@ -136,7 +173,13 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 				negative: states.error,
 				warning: states.warning,
 			}).flatMap(([name, color]) => [
-				[`--semantic-color-background-fill-secondary-${name}`, `color-mix(in oklab, ${color} 10%, ${ground})`],
+				[`--semantic-color-background-fill-secondary-${name}`, mixed(color, 10, ground)],
+				[`--semantic-color-background-fill-secondary-${name}-hover`, mixed(color, 14, ground)],
+				// Behind the changed words of a changed line, too.
+				[`--semantic-color-background-fill-secondary-${name}-active`, mixed(color, 20, ground)],
+				[`--semantic-color-background-fill-ghost-${name}-hover`, mixed(color, 10)],
+				[`--semantic-color-background-fill-ghost-${name}-active`, mixed(color, 16)],
+				[`--semantic-color-border-${name}`, color],
 				[`--semantic-color-text-on-secondary-fill-${name}`, color],
 				[`--semantic-color-icon-on-secondary-fill-${name}`, color],
 				[`--semantic-color-icon-${name}`, color],
@@ -146,18 +189,30 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 		"--semantic-color-icon-on-selected-fill": label,
 		"--semantic-color-icon-on-primary-fill": label,
 
-		// Pi Roam says these by the ones above, but at the page's root, where the sidebar's aren't known.
+		// Pi Roam says these by the ones above, but at the page's root, where those of a part of the page aren't known.
 		"--semantic-color-icon-primary": words,
 		"--semantic-color-icon-secondary": muted,
 		"--semantic-color-icon-link": brand,
 		"--semantic-color-icon-on-secondary-fill": words,
+		"--semantic-color-background-activity": mixed(words, 4),
+		...Object.fromEntries(
+			["checkbox", "radio"].flatMap((name) => [
+				[`--semantic-color-background-${name}-hover`, mixed(words, 8)],
+				[`--semantic-color-background-${name}-active`, mixed(words, 14)],
+				[`--semantic-color-background-${name}-selected`, fill],
+				[`--semantic-color-background-${name}-selected-hover`, pressed(0.035)],
+				[`--semantic-color-background-${name}-selected-active`, pressed(0.07)],
+				[`--semantic-color-icon-${name}-indicator`, label],
+			]),
+		),
+		"--semantic-color-background-switch": muted,
+		"--semantic-color-background-switch-selected": fill,
 
 		"--semantic-color-border-primary": reads({ ...base, l: dark ? 0.6 : 0.55 }, 3),
 		"--semantic-color-border-secondary": line,
 		"--semantic-color-border-edge": line,
-		"--semantic-color-border-information": brand,
 		"--semantic-color-focus-ring": brand,
-		"--semantic-color-focus-halo": `color-mix(in oklab, ${brand} 45%, transparent)`,
+		"--semantic-color-focus-halo": mixed(brand, 45),
 
 		"--semantic-color-text-primary": words,
 		"--semantic-color-text-secondary": muted,
@@ -207,15 +262,27 @@ function toneOn(tone: Tone, grounds: readonly string[], scheme: Scheme, least: n
 	return { ...tone, l };
 }
 
+/** A part of the page on a ground of its own, which may be dark in a light page. */
+type Dressed = { readonly scheme: Scheme; readonly values: Values };
+
 export type Look = {
 	readonly page: Values;
-	/** The sidebar stands on a ground of its own, and may be dark beside a light page. */
-	readonly sidebar: {
-		readonly scheme: Scheme;
-		readonly values: Values;
-		readonly projects: Readonly<Record<"open" | "other", ProjectTones>>;
-	};
+	readonly sidebar: Dressed & { readonly projects: Readonly<Record<"open" | "other", ProjectTones>> };
+	/** The further parts the pattern has a colour for. */
+	readonly parts: readonly (readonly [part: Part, dressed: Dressed])[];
 };
+
+/** `color` as a ground in `scheme`, brought to a lightness that words read on. */
+function dressed(color: Lch, scheme: Scheme, roles: Roles): Dressed & { readonly ground: string } {
+	const deep = scheme === "dark" || color.l < 0.62;
+	const ground = hex(
+		deep
+			? { ...color, l: Math.min(scheme === "dark" ? 0.3 : 0.38, Math.max(0.24, color.l)), c: color.c * 0.85 }
+			: { ...color, l: Math.max(0.885, color.l) },
+	);
+	const own = deep ? "dark" : "light";
+	return { ground, scheme: own, values: valuesOn(ground, own, roles) };
+}
 
 /** How the page looks in `scheme` with `colors`, a pattern's as printed. */
 export function lookOf(colors: readonly string[], scheme: Scheme): Look {
@@ -225,14 +292,7 @@ export function lookOf(colors: readonly string[], scheme: Scheme): Look {
 		scheme === "light"
 			? hex({ l: 0.975, c: Math.min(paper.c, 0.016), h: paper.h })
 			: hex({ l: 0.205, c: Math.min(ink.c, 0.022), h: ink.h });
-	const deep = scheme === "dark" || second.l < 0.62;
-	const ground = hex(
-		deep
-			? { ...second, l: Math.min(scheme === "dark" ? 0.3 : 0.38, Math.max(0.24, second.l)), c: second.c * 0.85 }
-			: { ...second, l: Math.max(0.885, second.l) },
-	);
-	const sidebar = deep ? "dark" : "light";
-	const values = valuesOn(ground, sidebar, roles);
+	const { ground, scheme: sidebar, values } = dressed(second, scheme, roles);
 	// A row's fill, hovered, open or pressed, lies between these two.
 	const rows = [ground, values["--u-accent"]!];
 	const tones = ({ name, tile }: ProjectTones, least: number): ProjectTones => ({
@@ -248,6 +308,9 @@ export function lookOf(colors: readonly string[], scheme: Scheme): Look {
 			// The open one stands out from the others in every pattern.
 			projects: { open: tones(open, 5), other: tones(other, 4.7) },
 		},
+		parts: Object.entries(roles.parts).flatMap(([part, color]) =>
+			color === undefined ? [] : [[part as Part, dressed(color, scheme, roles)] as const],
+		),
 	};
 }
 
@@ -283,14 +346,15 @@ export function styleOf(colors: readonly string[]): string {
 	const share = 100 / colors.length;
 	const bands = colors.map((color, at) => `${color} ${at * share}% ${(at + 1) * share}%`).join(",");
 	const rules = (scheme: Scheme, root: string): string => {
-		const { page, sidebar } = lookOf(colors, scheme);
+		const { page, sidebar, parts } = lookOf(colors, scheme);
+		const own = (selector: string, { scheme: said, values }: Dressed, more = "") =>
+			block(`${root} ${selector}`, values, `color-scheme:${said};color:var(--semantic-color-text-primary);${more}`);
 		return (
 			block(root, page) +
-			block(
-				`${root} ${BESIDE}`,
-				sidebar.values,
-				`color-scheme:${sidebar.scheme};color:var(--semantic-color-text-primary);`,
-			) +
+			own(BESIDE, sidebar) +
+			parts
+				.map(([part, it]) => own(PARTS[part], it, "background:var(--semantic-color-background-canvas);"))
+				.join("") +
 			// The pattern as printed, a band down the sidebar's edge as on the fore edge of the book. It is the border, so no
 			// row covers it, it doesn't scroll, and nothing is pressed there. On a desktop its last pixel is under the splitter.
 			`${root} ${SIDEBAR}{background:${sidebar.values["--u-sidebar"]};border:0 solid;border-inline-end-width:5px;border-image:linear-gradient(${bands}) 0 1}` +

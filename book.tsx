@@ -3,7 +3,15 @@
 // that a pattern shows what it does the moment it is picked.
 
 import { Button, IconButton } from "@earendil-works/elanor-react";
-import { ArrowBackIcon, ChevronRightIcon, CloseIcon, ErrorLine, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
+import {
+	ArrowBackIcon,
+	ChevronRightIcon,
+	CloseIcon,
+	ErrorLine,
+	useHost,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./book.module.css";
@@ -12,7 +20,7 @@ import { messages } from "./messages.ts";
 import { takeOrigin } from "./origin.ts";
 import { colorsOf } from "./pages.ts";
 import { OPENINGS, openingOf, SECTIONS, sectionAt } from "./sections.ts";
-import { lessMotion, useWearing, useWornKnown } from "./wearing.ts";
+import { lessMotion, useScheme, useWearing, useWornKnown } from "./wearing.ts";
 
 /** Where a press on a button was; a key's is the button's middle. */
 function pointOf({ clientX: x, clientY: y, currentTarget }: MouseEvent) {
@@ -29,15 +37,17 @@ export function Book({ close }: ModalRouteProps) {
 function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const { t } = useMessages(messages);
 	const { worn, wear, error } = useWearing();
+	const scheme = useScheme();
+	const host = useHost();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const booklet = useRef<Booklet>(undefined);
 	const sections = useRef<HTMLElement>(null);
 	const [opening, setOpening] = useState(() => openingOf(worn));
 	const [picture, setPicture] = useState(true);
-	const now = useRef({ opening, worn, wear });
+	const now = useRef({ opening, worn, scheme, wear });
 	useLayoutEffect(() => {
-		now.current = { opening, worn, wear };
+		now.current = { opening, worn, scheme, wear };
 	});
 
 	useLayoutEffect(() => {
@@ -45,9 +55,10 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	}, []);
 
 	useEffect(() => {
-		const { opening: at, worn: wearing } = now.current;
+		const { opening: at, worn: wearing, scheme: theme } = now.current;
 		try {
-			const book = new Booklet(canvas.current!, wearing, lessMotion(), {
+			const book = new Booklet(canvas.current!, { worn: wearing, scheme: theme }, lessMotion(), {
+				ask: (call) => host.root(call, BACKGROUND_CONTEXT),
 				onOpening: setOpening,
 				onPattern: (pattern, from) => now.current.wear(pattern, from),
 			});
@@ -61,9 +72,9 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			// No WebGL here: the buttons do without the picture.
 			setPicture(false);
 		}
-	}, []);
+	}, [host]);
 
-	useEffect(() => booklet.current?.wear(worn), [worn]);
+	useEffect(() => booklet.current?.dress({ worn, scheme }), [worn, scheme]);
 
 	const section = sectionAt(opening);
 	useEffect(() => {

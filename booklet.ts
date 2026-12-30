@@ -5,10 +5,14 @@
 import * as THREE from "three";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
 import type { Point } from "./origin.ts";
-import { drawCover, drawPage, hexesOf, PAGE, type Side, spotsOf } from "./pages.ts";
+import { type Dress, drawCover, drawPage, hexesOf, PAGE, PREVIEW, type Side, spotOf } from "./pages.ts";
+import { type Ask, frame, partsOf, pictureOf } from "./picture.ts";
+import { sceneOf } from "./scenes.ts";
 import { OPENINGS } from "./sections.ts";
 
 export type BookletEvents = {
+	/** Asks the server for what the pages show. */
+	readonly ask: Ask;
 	/** The opening the book is at, or turns to. */
 	readonly onOpening: (opening: number) => void;
 	/** A pattern was pressed, at this point of the window. */
@@ -30,8 +34,10 @@ const LAST = OPENINGS.length - 1;
 /** Pixels to the millimetre: pages to read, and leaves that only pass. */
 const SHARP = 11;
 const PASSING = 5;
-/** The most leaves a riffle shows. */
+/** The most leaves a riffle shows, how long one starts after the other, and how long before that it is printed, in ms. */
 const RIFFLE = 7;
+const AFTER = 75;
+const AHEAD = 90;
 
 /** How the book comes, in ms: it glides from where it was pressed to where it lies, its cover opening on the way. */
 const GLIDE = 1000;
@@ -218,11 +224,15 @@ export class Booklet {
 	readonly #back: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
 	readonly #edges = [edgeTexture(false), edgeTexture(true)] as const;
 	readonly #textures = new Map<string, THREE.CanvasTexture>();
+	/** The pictures for the pages open and those a leaf away, by pattern, in the dress worn now. */
+	#pictures = new Map<number, HTMLCanvasElement>();
+	#picturing = false;
+	#over = false;
 	readonly #resize: ResizeObserver;
 	readonly #ray = new THREE.Raycaster();
 	readonly #turns: Turn[] = [];
 
-	#worn: number;
+	#dress: Dress;
 	/** Where the book lies open once every leaf has landed. */
 	#opening = 0;
 	/** How far the cover is open. */
@@ -238,11 +248,11 @@ export class Booklet {
 	/** The leaf a resting pointer lifts by its corner. */
 	#lifted: Turn | undefined;
 
-	constructor(canvas: HTMLCanvasElement, worn: number, still: boolean, events: BookletEvents) {
+	constructor(canvas: HTMLCanvasElement, dress: Dress, still: boolean, events: BookletEvents) {
 		this.#canvas = canvas;
 		this.#events = events;
 		this.#still = still;
-		this.#worn = worn;
+		this.#dress = dress;
 		this.#renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 		this.#renderer.shadowMap.enabled = true;
 		this.#renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -299,6 +309,10 @@ export class Booklet {
 		}
 		this.#events.onOpening(opening);
 		this.#wake();
+		// The pictures are made once the book lies still (`#tidy`), as each holds up frames. What they need comes meanwhile;
+		// if it doesn't, they say so.
+		for (const pattern of this.#near())
+			partsOf(this.#events.ask, sceneOf(pattern, hexesOf(pattern).length)).catch(() => {});
 	}
 
 	/** Turns to `opening`: one leaf to the next one, a riffle of a few to one far off. */
@@ -326,12 +340,14 @@ export class Booklet {
 		const now = performance.now();
 		const waiting = this.#turns.length;
 		for (const [at, leaf] of leaves.entries()) {
-			const turn = this.#lift(leaf.from, leaf.to, leaf.scale);
+			// A riffle's leaves lie under each other: each is printed shortly before the one over it lifts.
+			const riffles = leaves.length > 2;
+			const turn = this.#lift(leaf.from, leaf.to, riffles ? undefined : leaf.scale);
 			turn.fall = {
 				from: forward ? 0 : 1,
 				to: forward ? 1 : 0,
-				start: now + at * 75 + (waiting > 0 ? 40 : 0),
-				time: leaves.length > 2 ? 620 : 820,
+				start: now + at * AFTER + (waiting > 0 ? 40 : 0),
+				time: riffles ? 620 : 820,
 			};
 		}
 		this.#opening = to;
@@ -351,10 +367,11 @@ export class Booklet {
 		}));
 	}
 
-	/** Seals `pattern` as the one worn, and dresses the cover in it. */
-	wear(pattern: number) {
-		if (pattern === this.#worn) return;
-		this.#worn = pattern;
+	/** Prints everything anew: the pattern worn has the seal and the cover, the previews are in the theme's scheme. */
+	dress(dress: Dress) {
+		if (dress.worn === this.#dress.worn && dress.scheme === this.#dress.scheme) return;
+		if (dress.scheme !== this.#dress.scheme) this.#pictures = new Map();
+		this.#dress = dress;
 		for (const texture of this.#textures.values()) texture.dispose();
 		this.#textures.clear();
 		this.#front.front.map?.dispose();
@@ -365,6 +382,7 @@ export class Booklet {
 	}
 
 	dispose() {
+		this.#over = true;
 		cancelAnimationFrame(this.#frame);
 		this.#resize.disconnect();
 		this.#canvas.removeEventListener("pointerdown", this.#down);
@@ -382,7 +400,7 @@ export class Booklet {
 	}
 
 	#coverTexture(): THREE.CanvasTexture {
-		return this.#textureOf(drawCover(this.#worn, SHARP));
+		return this.#textureOf(drawCover(this.#dress.worn, SHARP));
 	}
 
 	#textureOf(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -397,12 +415,53 @@ export class Booklet {
 		const name = (of: number) => `${opening} ${side} ${of}`;
 		const known = this.#textures.get(name(SHARP)) ?? this.#textures.get(name(scale));
 		if (known !== undefined) return known;
-		const texture = this.#textureOf(drawPage(opening, side, this.#worn, scale));
+		const texture = this.#textureOf(drawPage(opening, side, this.#dress, this.#pictures, scale));
 		this.#textures.set(name(scale), texture);
 		return texture;
 	}
 
-	/** Lets go of the pictures nothing shows, once nothing moves. */
+	/** The patterns that need a picture: those shown first, then those the next leaf either way brings. */
+	#near(): readonly number[] {
+		const at = this.#cover < 1 ? this.#then : this.#opening;
+		return [at, at + 1, at - 1].flatMap((opening) =>
+			(["left", "right"] as const).flatMap((side) => spotOf(opening, side)?.pattern ?? []),
+		);
+	}
+
+	/** Makes the pictures that are missing, one after the other and none while a leaf is in the air. */
+	async #picture() {
+		if (this.#picturing) return;
+		this.#picturing = true;
+		try {
+			for (;;) {
+				const pattern = this.#near().find((near) => !this.#pictures.has(near));
+				if (this.#over || pattern === undefined || this.#turns.some((turn) => turn !== this.#lifted)) {
+					this.#picturing = false;
+					return;
+				}
+				const pictures = this.#pictures;
+				const colors = hexesOf(pattern);
+				const scene = sceneOf(pattern, colors.length);
+				const wide = Math.round(PREVIEW.width * SHARP);
+				pictures.set(pattern, await pictureOf(this.#events.ask, scene, colors, this.#dress.scheme, wide));
+				await frame();
+				// Dressed anew meanwhile, it is no one's; else the pages that have it are printed again.
+				if (this.#over || pictures !== this.#pictures) continue;
+				for (const [name, texture] of this.#textures) {
+					const [opening, side, scale] = name.split(" ") as [string, Side, string];
+					if (spotOf(Number(opening), side)?.pattern !== pattern) continue;
+					texture.image = drawPage(Number(opening), side, this.#dress, pictures, Number(scale));
+					texture.needsUpdate = true;
+				}
+				this.#wake();
+			}
+		} catch (error) {
+			// The shapes stay (preview.ts), and it isn't tried again.
+			reportError(error);
+		}
+	}
+
+	/** Lets go of the pages nothing shows, once nothing moves. */
 	#tidy() {
 		const shown = new Set<THREE.Texture | null>([this.#left.top.material.map, this.#right.top.material.map]);
 		for (const { leaf } of this.#turns) shown.add(leaf.front.map).add(leaf.back.map);
@@ -411,6 +470,9 @@ export class Booklet {
 				texture.dispose();
 				this.#textures.delete(name);
 			}
+		const near = new Set(this.#near());
+		for (const pattern of this.#pictures.keys()) if (!near.has(pattern)) this.#pictures.delete(pattern);
+		void this.#picture();
 	}
 
 	/** Paints a leaf: its right side is the earlier opening's, its left side the later one's. */
@@ -421,11 +483,11 @@ export class Booklet {
 		leaf.back.needsUpdate = true;
 	}
 
-	/** Takes a leaf up between two openings. */
-	#lift(from: number, to: number, scale: number): Turn {
+	/** Takes a leaf up between two openings, printed at `scale`, or later. */
+	#lift(from: number, to: number, scale: number | undefined): Turn {
 		const leaf = new Leaf(null, null);
 		const turn: Turn = { from, to, leaf, at: to > from ? 0 : 1, fall: undefined };
-		this.#paint(turn, scale);
+		if (scale !== undefined) this.#paint(turn, scale);
 		this.#turns.push(turn);
 		this.#book.add(leaf.group);
 		return turn;
@@ -494,6 +556,7 @@ export class Booklet {
 		for (const turn of [...this.#turns]) {
 			const { fall } = turn;
 			if (fall === undefined) continue;
+			if (turn.leaf.front.map === null && now >= fall.start - AHEAD) this.#paint(turn, PASSING);
 			const t = Math.min(1, Math.max(0, (now - fall.start) / fall.time));
 			turn.at = fall.from + (fall.to - fall.from) * ease(t);
 			if (t === 1) {
@@ -607,9 +670,10 @@ export class Booklet {
 	#patternUnder(event: PointerEvent): number | undefined {
 		const page = this.#under(event);
 		if (page === undefined || this.#cover < 1 || this.#turns.some((turn) => turn !== this.#lifted)) return undefined;
-		return spotsOf(this.#opening, page.side).find(
-			({ x, y, w, h }) => page.x >= x && page.x <= x + w && page.y >= y && page.y <= y + h,
-		)?.pattern;
+		const spot = spotOf(this.#opening, page.side);
+		if (spot === undefined) return undefined;
+		const { pattern, x, y, w, h } = spot;
+		return page.x >= x && page.x <= x + w && page.y >= y && page.y <= y + h ? pattern : undefined;
 	}
 
 	/** Whether a leaf lies on `side` to be turned from it. */
