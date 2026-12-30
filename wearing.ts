@@ -6,16 +6,36 @@ import type { Context } from "@earendil-works/pi-roam/v1";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useCallback, useLayoutEffect } from "react";
+import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 import { hexesOf } from "./pages.ts";
 import { Worn } from "./preferences.ts";
 import { REMEMBERED } from "./remembered.ts";
 import "./reveal.css";
-import { styleOf } from "./theme.ts";
+import { type Scheme, styleOf } from "./theme.ts";
 
 type Point = { readonly x: number; readonly y: number };
 
 export const lessMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const DARK = "(prefers-color-scheme: dark)";
+
+function onScheme(changed: () => void) {
+	const device = matchMedia(DARK);
+	const chosen = new MutationObserver(changed);
+	device.addEventListener("change", changed);
+	chosen.observe(document.documentElement, { attributeFilter: ["data-color-scheme"] });
+	return () => {
+		device.removeEventListener("change", changed);
+		chosen.disconnect();
+	};
+}
+
+/** The scheme the page is in, as the style sheet has it: the person's theme, else the device's. */
+export const useScheme = (): Scheme =>
+	useSyncExternalStore(onScheme, () => {
+		const chosen = document.documentElement.dataset.colorScheme;
+		return (chosen === undefined ? matchMedia(DARK).matches : chosen === "dark") ? "dark" : "light";
+	});
 
 /** The page's one sheet: the head script's, else a new one. */
 function sheet(): CSSStyleSheet {

@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
-import { drawCover, drawPage, hexesOf, PAGE, type Side, spotsOf } from "./pages.ts";
+import { type Dress, drawCover, drawPage, hexesOf, PAGE, type Side, spotOf } from "./pages.ts";
 import { OPENINGS } from "./sections.ts";
 
 export type BookletEvents = {
@@ -210,7 +210,7 @@ export class Booklet {
 	readonly #ray = new THREE.Raycaster();
 	readonly #turns: Turn[] = [];
 
-	#worn: number;
+	#dress: Dress;
 	/** Where the book lies open once every leaf has landed. */
 	#opening = 0;
 	/** How far the cover is open. */
@@ -225,11 +225,11 @@ export class Booklet {
 	/** The leaf a resting pointer lifts by its corner. */
 	#lifted: Turn | undefined;
 
-	constructor(canvas: HTMLCanvasElement, worn: number, still: boolean, events: BookletEvents) {
+	constructor(canvas: HTMLCanvasElement, dress: Dress, still: boolean, events: BookletEvents) {
 		this.#canvas = canvas;
 		this.#events = events;
 		this.#still = still;
-		this.#worn = worn;
+		this.#dress = dress;
 		this.#renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 		this.#renderer.shadowMap.enabled = true;
 		this.#renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -327,10 +327,10 @@ export class Booklet {
 		this.#wake();
 	}
 
-	/** Seals `pattern` as the one worn, and dresses the cover in it. */
-	wear(pattern: number) {
-		if (pattern === this.#worn) return;
-		this.#worn = pattern;
+	/** Prints everything anew: the pattern worn has the seal and the cover, the previews are in the theme's scheme. */
+	dress(dress: Dress) {
+		if (dress.worn === this.#dress.worn && dress.scheme === this.#dress.scheme) return;
+		this.#dress = dress;
 		for (const texture of this.#textures.values()) texture.dispose();
 		this.#textures.clear();
 		this.#front.front.map?.dispose();
@@ -358,7 +358,7 @@ export class Booklet {
 	}
 
 	#coverTexture(): THREE.CanvasTexture {
-		return this.#textureOf(drawCover(this.#worn, SHARP));
+		return this.#textureOf(drawCover(this.#dress.worn, SHARP));
 	}
 
 	#textureOf(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -373,7 +373,7 @@ export class Booklet {
 		const name = (of: number) => `${opening} ${side} ${of}`;
 		const known = this.#textures.get(name(SHARP)) ?? this.#textures.get(name(scale));
 		if (known !== undefined) return known;
-		const texture = this.#textureOf(drawPage(opening, side, this.#worn, scale));
+		const texture = this.#textureOf(drawPage(opening, side, this.#dress, scale));
 		this.#textures.set(name(scale), texture);
 		return texture;
 	}
@@ -528,9 +528,10 @@ export class Booklet {
 	#patternUnder(event: PointerEvent): number | undefined {
 		const page = this.#under(event);
 		if (page === undefined || this.#cover < 1 || this.#turns.some((turn) => turn !== this.#lifted)) return undefined;
-		return spotsOf(this.#opening, page.side).find(
-			({ x, y, w, h }) => page.x >= x && page.x <= x + w && page.y >= y && page.y <= y + h,
-		)?.pattern;
+		const spot = spotOf(this.#opening, page.side);
+		if (spot === undefined) return undefined;
+		const { pattern, x, y, w, h } = spot;
+		return page.x >= x && page.x <= x + w && page.y >= y && page.y <= y + h ? pattern : undefined;
 	}
 
 	/** Whether a leaf lies on `side` to be turned from it. */

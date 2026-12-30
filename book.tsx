@@ -11,7 +11,7 @@ import { Booklet } from "./booklet.ts";
 import { messages } from "./messages.ts";
 import { colorsOf } from "./pages.ts";
 import { OPENINGS, openingOf, SECTIONS, sectionAt } from "./sections.ts";
-import { lessMotion, useWearing, useWornKnown } from "./wearing.ts";
+import { lessMotion, useScheme, useWearing, useWornKnown } from "./wearing.ts";
 
 /** Where a press on a button was; a key's is the button's middle. */
 function pointOf({ clientX: x, clientY: y, currentTarget }: MouseEvent) {
@@ -28,15 +28,16 @@ export function Book({ close }: ModalRouteProps) {
 function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const { t } = useMessages(messages);
 	const { worn, wear, error } = useWearing();
+	const scheme = useScheme();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const booklet = useRef<Booklet>(undefined);
 	const sections = useRef<HTMLElement>(null);
 	const [opening, setOpening] = useState(() => openingOf(worn));
 	const [picture, setPicture] = useState(true);
-	const now = useRef({ opening, worn, wear });
+	const now = useRef({ opening, worn, scheme, wear });
 	useLayoutEffect(() => {
-		now.current = { opening, worn, wear };
+		now.current = { opening, worn, scheme, wear };
 	});
 
 	useLayoutEffect(() => {
@@ -44,9 +45,9 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	}, []);
 
 	useEffect(() => {
-		const { opening: at, worn: wearing } = now.current;
+		const { opening: at, worn: wearing, scheme: theme } = now.current;
 		try {
-			const book = new Booklet(canvas.current!, wearing, lessMotion(), {
+			const book = new Booklet(canvas.current!, { worn: wearing, scheme: theme }, lessMotion(), {
 				onOpening: setOpening,
 				onPattern: (pattern, from) => now.current.wear(pattern, from),
 			});
@@ -62,7 +63,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 		}
 	}, []);
 
-	useEffect(() => booklet.current?.wear(worn), [worn]);
+	useEffect(() => booklet.current?.dress({ worn, scheme }), [worn, scheme]);
 
 	const section = sectionAt(opening);
 	useEffect(() => {

@@ -1,9 +1,10 @@
-// The booklet's pages, drawn onto canvases in millimetres as the book sets them: a month's pattern as one tall stack with
-// the names beside it, an applied one as a row with the names below, two to a page.
+// The booklet's pages, drawn onto canvases in millimetres: a small Pi Roam on each, dressed in the page's pattern
+// (preview.ts), with the pattern's number and colours under it.
 
 import { COLORS, type Color, PATTERNS } from "./data.ts";
-import { drawMotif } from "./motifs.ts";
+import { drawPreview } from "./preview.ts";
 import { OPENINGS, type Opening, SECTIONS } from "./sections.ts";
+import type { Scheme } from "./theme.ts";
 
 /** A page's size in mm. */
 export const PAGE = { width: 105, height: 148 } as const;
@@ -23,9 +24,10 @@ type Pen = CanvasRenderingContext2D;
 
 const PAPER = "#ffffff";
 const INK = "#26262a";
-const FAINT = "#7d7d86";
-const JA = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
 const EN = 'Optima, Candara, "Gill Sans", "Noto Sans", sans-serif';
+
+/** What the pages wear: the pattern sealed, and the theme the previews are in. */
+export type Dress = { readonly worn: number; readonly scheme: Scheme };
 
 /** What the cover wears while the page wears nothing. */
 const PLAIN = ["#c65f10", "#f9b900", "#008c86", "#c9b896", "#006c92"];
@@ -35,24 +37,15 @@ export const colorsOf = (pattern: number): readonly Color[] =>
 
 export const hexesOf = (pattern: number): readonly string[] => colorsOf(pattern).map(([hex]) => hex);
 
-/** The patterns page `side` of `opening` shows, and where. */
-export function spotsOf(opening: number, side: Side): readonly Spot[] {
-	const shown = OPENINGS[opening];
-	if (shown?.kind !== "patterns") return [];
-	if (shown.section.month) {
-		const pattern = shown.patterns[side === "left" ? 0 : 1];
-		return pattern === undefined ? [] : [{ pattern, x: 7, y: 13, w: 91, h: 112 }];
-	}
-	return shown.patterns.map((pattern, at) =>
-		side === "right" ? { pattern, x: 7, y: 13 + at * 62, w: 91, h: 54 } : { pattern, ...MOTIFS[at]!, w: 58, h: 58 },
-	);
-}
+/** The height of a preview; what is left of its spot is the line with its number and colours. */
+const PREVIEW = 113;
 
-/** Where the two things of an applied opening stand on its left page. */
-const MOTIFS = [
-	{ x: 38, y: 13 },
-	{ x: 12, y: 76 },
-] as const;
+/** The pattern page `side` of `opening` shows, if any, and where: a little out of the gutter, where the leaf bends. */
+export function spotOf(opening: number, side: Side): Spot | undefined {
+	const shown = OPENINGS[opening];
+	const pattern = shown?.kind === "patterns" ? shown.patterns[side === "left" ? 0 : 1] : undefined;
+	return pattern === undefined ? undefined : { pattern, x: side === "left" ? 7 : 10, y: 13, w: 88, h: PREVIEW + 10 };
+}
 
 function text(
 	pen: Pen,
@@ -69,36 +62,10 @@ function text(
 	pen.fillText(words, x, y, width);
 }
 
-/** `words` joined by `, ` over as many lines as they need in `width`; answers where the next line would stand. */
-function lines(
-	pen: Pen,
-	words: readonly string[],
-	x: number,
-	y: number,
-	size: number,
-	width: number,
-	font: string,
-): number {
-	pen.font = `400 ${size}px ${font}`;
-	pen.letterSpacing = "0px";
-	let line = "";
-	let at = y;
-	for (const [index, word] of words.entries()) {
-		const next = `${line}${word}${index < words.length - 1 ? ", " : ""}`;
-		if (line !== "" && pen.measureText(next).width > width) {
-			text(pen, line, x, at, size, { font });
-			at += size * 1.55;
-			line = `${word}${index < words.length - 1 ? ", " : ""}`;
-		} else line = next;
-	}
-	text(pen, line, x, at, size, { font });
-	return at + size * 1.55;
-}
-
 function swatch(pen: Pen, hex: string, x: number, y: number, w: number, h: number) {
 	pen.fillStyle = hex;
 	pen.fillRect(x, y, w + 0.05, h + 0.05);
-	// White is the paper: the book draws its edge.
+	// White is the paper: it gets an edge.
 	if (hex !== "#ffffff") return;
 	pen.strokeStyle = "#c9c9ce";
 	pen.lineWidth = 0.12;
@@ -123,113 +90,56 @@ function seal(pen: Pen, x: number, y: number) {
 	pen.restore();
 }
 
-function drawPatterns(
-	pen: Pen,
-	opening: number,
-	shown: Extract<Opening, { kind: "patterns" }>,
-	side: Side,
-	worn: number,
-) {
-	const { section } = shown;
-	if (side === "left") {
-		// The thumb index: a little flag for each month and section so far, the one shown the longest.
-		const here = SECTIONS.indexOf(section);
-		for (const [at, { tab }] of SECTIONS.entries()) {
-			if (at > here) break;
-			pen.fillStyle = tab;
-			pen.fillRect(at * 0.55, 5.4 + (at % 2) * 0.35, at === here ? 6.5 : 0.55, 3);
-		}
-		text(pen, section.ja, here * 0.55 + 8, 8.1, 3.3, { font: JA });
-	} else text(pen, section.en, PAGE.width - 7, 8.1, 3.1, { align: "right", spacing: 0.35, color: "#55555e" });
-	pen.fillStyle = "#b4b4bd";
-	pen.fillRect(6.6, 13, 0.12, 113);
+function drawPattern(pen: Pen, { pattern, x, y, w }: Spot, { worn, scheme }: Dress) {
+	const colors = hexesOf(pattern);
+	drawPreview(pen, colors, scheme, x, y, w, PREVIEW);
+	// A light page would end in the paper without an edge.
+	pen.strokeStyle = "#b4b4bd";
+	pen.lineWidth = 0.15;
+	pen.beginPath();
+	pen.roundRect(x, y, w, PREVIEW, 1.15);
+	pen.stroke();
+	const foot = y + PREVIEW + 4;
+	text(pen, String(pattern).padStart(3, "0"), x, foot + 4.4, 5, { color: "#55555e", spacing: 0.2 });
+	for (const [at, hex] of colors.entries()) swatch(pen, hex, x + 13 + at * 7, foot, 7, 5);
+	if (pattern === worn) seal(pen, x + w - 4, foot + 2.6);
+}
 
-	for (const spot of spotsOf(opening, side)) {
-		const colors = colorsOf(spot.pattern);
-		const number = String(spot.pattern).padStart(3, "0");
-		if (section.month) {
-			text(pen, number, 8, 15.6, 2.7, { color: "#55555e" });
-			const height = 110 / colors.length;
-			for (const [at, [hex, name, kana, english]] of colors.entries()) {
-				const y = 13 + at * height;
-				swatch(pen, hex, 16, y, 38, height);
-				text(pen, name, 58, y + 3.4, 3.3, { font: JA, width: 40 });
-				text(pen, `《${kana}》`, 57, y + 6.5, 2, { font: JA, width: 41, color: "#55555e" });
-				text(pen, english, 58, y + 9.5, 2.2, { width: 40, color: FAINT });
-			}
-			if (spot.pattern === worn) seal(pen, 92, 119);
-		} else if (side === "right") {
-			text(pen, number, 8, spot.y + 2.6, 2.7, { color: "#55555e" });
-			const width = Math.min(14, 80 / colors.length);
-			for (const [at, [hex]] of colors.entries()) swatch(pen, hex, 16 + at * width, spot.y, width, 24);
-			const y = lines(
-				pen,
-				colors.map(([, name, kana]) => `${name}《${kana}》`),
-				16,
-				spot.y + 29,
-				2.4,
-				78,
-				JA,
-			);
-			lines(
-				pen,
-				colors.map(([, , , english]) => english),
-				16,
-				y + 0.6,
-				2.2,
-				78,
-				EN,
-			);
-			if (spot.pattern === worn) seal(pen, 94, spot.y + 3.6);
-		} else {
-			pen.save();
-			pen.translate(spot.x, spot.y);
-			pen.scale(spot.w / 64, spot.h / 64);
-			drawMotif(
-				pen,
-				section,
-				spot.pattern,
-				colors.map(([hex]) => hex),
-			);
-			pen.restore();
-			const first = spot.pattern === shown.patterns[0];
-			text(pen, number, first ? 34 : 74, first ? 19 : 128, 2.7, {
-				align: first ? "right" : "left",
-				color: "#55555e",
-			});
-		}
+/** The thumb index: a little flag for each section so far, the one shown the longest. */
+function drawIndex(pen: Pen, { section }: Extract<Opening, { kind: "patterns" }>) {
+	const here = SECTIONS.indexOf(section);
+	for (const [at, { tab }] of SECTIONS.entries()) {
+		if (at > here) break;
+		pen.fillStyle = tab;
+		pen.fillRect(at * 0.55, 5.4 + (at % 2) * 0.35, at === here ? 6.5 : 0.55, 3);
 	}
-	text(pen, String((opening + 14) * 2 + (side === "right" ? 1 : 0)), side === "left" ? 7 : PAGE.width - 7, 141, 2.2, {
-		align: side === "left" ? "left" : "right",
-		color: FAINT,
-	});
 }
 
 function drawTitle(pen: Pen) {
-	text(pen, "配色事典", PAGE.width / 2, 58, 9, { font: JA, align: "center", spacing: 1.6 });
-	text(pen, "応用編", PAGE.width / 2, 69, 6, { font: JA, align: "center", spacing: 1.6 });
-	text(pen, "A Dictionary of Color Combinations", PAGE.width / 2, 82, 3.4, { align: "center", spacing: 0.2 });
-	text(pen, "vol. 2", PAGE.width / 2, 87.5, 3.4, { align: "center", spacing: 0.2 });
-	text(pen, "after 和田三造  Sanzo Wada", PAGE.width / 2, 126, 2.8, { font: JA, align: "center", color: "#55555e" });
+	text(pen, "Color combinations", 16, 60, 8.4, { width: 78 });
+	const words = ["Each page is a small Pi Roam,", "dressed in one of 233 patterns.", "Press one to wear it."];
+	for (const [at, line] of words.entries()) text(pen, line, 16, 74 + at * 6.4, 4.2, { color: "#55555e" });
 }
 
 function drawEnd(pen: Pen) {
 	const words = [
-		"Two hundred and thirty-three patterns,",
-		"after Sanzo Wada, 1935 to 1938.",
+		"Two hundred and thirty-three patterns",
+		"by Sanzo Wada, 1935 to 1938.",
 		"",
-		"Colours and names as Shikifu Codex",
-		"transcribed them from the printed book",
-		"(Seigensha, Kyoto 2020).",
+		"Their colours are those Shikifu Codex",
+		"(shikifucodex.com) transcribed from",
+		"the book Seigensha printed in 2020.",
 		"",
-		"The drawings beside them are not the book's.",
+		"The pages are this plugin's own.",
 	];
-	for (const [at, line] of words.entries()) text(pen, line, 16, 78 + at * 5, 2.8, { color: "#55555e" });
+	for (const [at, line] of words.entries()) text(pen, line, 16, 74 + at * 5.6, 3.6, { color: "#55555e" });
 }
 
-function drawSide(pen: Pen, opening: number, side: Side, worn: number) {
+function drawSide(pen: Pen, opening: number, side: Side, dress: Dress) {
 	const shown = OPENINGS[opening];
-	if (shown?.kind === "patterns") drawPatterns(pen, opening, shown, side, worn);
+	const spot = spotOf(opening, side);
+	if (spot !== undefined) drawPattern(pen, spot, dress);
+	if (shown?.kind === "patterns" && side === "left") drawIndex(pen, shown);
 	else if (shown?.kind === "title" && side === "right") drawTitle(pen);
 	else if (shown?.kind === "end" && side === "left") drawEnd(pen);
 }
@@ -245,47 +155,43 @@ function sheet(scale: number): { readonly canvas: HTMLCanvasElement; readonly pe
 	return { canvas, pen };
 }
 
-/** Page `side` of `opening` at `scale` pixels to the millimetre, with a seal on `worn`. */
-export function drawPage(opening: number, side: Side, worn: number, scale: number): HTMLCanvasElement {
+/** Page `side` of `opening` at `scale` pixels to the millimetre. */
+export function drawPage(opening: number, side: Side, dress: Dress, scale: number): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
-	// The paper is thin: the other side of the leaf shows through, faintly and mirrored.
-	pen.save();
-	pen.globalAlpha = 0.05;
-	pen.translate(PAGE.width, 0);
-	pen.scale(-1, 1);
-	drawSide(pen, side === "right" ? opening + 1 : opening - 1, side === "right" ? "left" : "right", 0);
-	pen.restore();
-	drawSide(pen, opening, side, worn);
+	// The paper is thin: on a page without a preview, whose colours it would change, the other side of the leaf shows
+	// through, faintly and mirrored.
+	if (spotOf(opening, side) === undefined) {
+		pen.save();
+		pen.globalAlpha = 0.05;
+		pen.translate(PAGE.width, 0);
+		pen.scale(-1, 1);
+		drawSide(pen, side === "right" ? opening + 1 : opening - 1, side === "right" ? "left" : "right", dress);
+		pen.restore();
+	}
+	drawSide(pen, opening, side, dress);
 	return canvas;
 }
 
-/** The front cover: blocks of colour with the book's name, in the colours the page wears. */
+/** The front cover: the booklet's name over a page of Pi Roam in plain blocks, in the colours the page wears. */
 export function drawCover(worn: number, scale: number): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
 	const own = hexesOf(worn);
 	const colors = own.length === 0 ? PLAIN : own;
-	const at = (index: number) => colors[index % colors.length]!;
 	pen.fillStyle = "#f4f3f1";
 	pen.fillRect(0, 0, PAGE.width, PAGE.height);
+	text(pen, "Color", 12, 27, 13, { width: 81 });
+	text(pen, "combinations", 12, 40, 13, { width: 81 });
+	text(pen, "233 ways to dress Pi Roam", 12, 49.5, 4.4, { color: "#55555e", spacing: 0.1 });
+	// The sidebar, the tabs, a message, code, a button, the message box, the status bar.
 	const blocks = [
-		[8, 18, 71, 49],
-		[80, 18, 17, 76],
-		[8, 68, 39, 54],
-		[48, 68, 31, 26],
-		[48, 95, 49, 27],
+		[12, 62, 24, 66],
+		[37, 62, 56, 7],
+		[59, 74, 34, 9],
+		[37, 88, 56, 17],
+		[37, 109, 20, 6],
+		[37, 119, 56, 9],
+		[12, 129, 81, 4],
 	] as const;
-	for (const [index, [x, y, w, h]] of blocks.entries()) swatch(pen, at(index), x, y, w, h);
-	const on = (index: number) => (lightness(at(index)) > 0.6 ? INK : "#ffffff");
-	text(pen, "配色事典", 10, 53, 15, { font: JA, color: on(0), weight: 500, width: 66 });
-	text(pen, "応用編", 10, 64, 9, { font: JA, color: on(0), weight: 500 });
-	text(pen, "A Dictionary of", 50.5, 102, 4.2, { color: on(4), spacing: 0.25 });
-	text(pen, "Color Combinations", 50.5, 108.6, 4.2, { color: on(4), spacing: 0.25, width: 44 });
-	text(pen, "vol. 2", 50.5, 115.2, 4.2, { color: on(4), spacing: 0.25 });
+	for (const [at, [x, y, w, h]] of blocks.entries()) swatch(pen, colors[at % colors.length]!, x, y, w, h);
 	return canvas;
-}
-
-/** How light `#rrggbb` looks, 0 to 1, near enough to choose an ink on the cover. */
-function lightness(hex: string): number {
-	const [r, g, b] = [1, 3, 5].map((from) => Number.parseInt(hex.slice(from, from + 2), 16) / 255);
-	return 0.3 * r! + 0.59 * g! + 0.11 * b!;
 }

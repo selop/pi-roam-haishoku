@@ -12,44 +12,28 @@ export type Section = {
 		| "lacquer"
 		| "posters"
 		| "others";
-	/** As the book's pages head it: on the left in Japanese, on the right in English. */
-	readonly ja: string;
-	readonly en: string;
 	/** Its first pattern. */
 	readonly first: number;
-	/** A month's patterns have a page each; the others stand two to a page, across from what they were made for. */
-	readonly month: boolean;
 	/** Its tab on the edge of the page: a place in the pattern's own first page. */
 	readonly tab: string;
 };
 
-const MONTHS = "January February March April May June July August September October November December".split(" ");
 const MONTH_TABS =
 	"#d8dfe6 #c23b3a #f2b7bd #f4a9b8 #7fae4a #5d8fc4 #1f9bb5 #1d3f73 #d9a441 #c4622d #8a4b2a #3b4650".split(" ");
 
 // The publisher's pictures show 150 and 151 among the carpets; where exactly that section begins isn't checked.
 export const SECTIONS: readonly Section[] = [
-	...MONTHS.map((en, at) => ({
+	...MONTH_TABS.map((tab, at) => ({
 		key: `month${at + 1}` as Section["key"],
-		ja: `${at + 1}月の配色`,
-		en,
 		first: at * 6 + 1,
-		month: true,
-		tab: MONTH_TABS[at]!,
+		tab,
 	})),
-	{ key: "kimono", ja: "着物", en: "Kimono", first: 73, month: false, tab: "#7a2f5d" },
-	{ key: "clothes", ja: "洋服地、小物", en: "Clothes, Accessories", first: 105, month: false, tab: "#008c86" },
-	{ key: "carpets", ja: "壁掛、絨毯", en: "Tapestry, Carpets", first: 150, month: false, tab: "#b5482c" },
-	{ key: "lacquer", ja: "陶器、漆器", en: "Earthenware, Lacquerware", first: 165, month: false, tab: "#2f5d50" },
-	{
-		key: "posters",
-		ja: "装丁、ポスター、包装紙",
-		en: "Book Design, Poster, Wrapping Paper",
-		first: 186,
-		month: false,
-		tab: "#e0a100",
-	},
-	{ key: "others", ja: "その他", en: "Others", first: 208, month: false, tab: "#6d6a75" },
+	{ key: "kimono", first: 73, tab: "#7a2f5d" },
+	{ key: "clothes", first: 105, tab: "#008c86" },
+	{ key: "carpets", first: 150, tab: "#b5482c" },
+	{ key: "lacquer", first: 165, tab: "#2f5d50" },
+	{ key: "posters", first: 186, tab: "#e0a100" },
+	{ key: "others", first: 208, tab: "#6d6a75" },
 ];
 
 /** An opening of the book: its patterns, one or two of one section, or its first or last pages. */

@@ -3,6 +3,8 @@ import { it } from "node:test";
 import { contrast } from "../color.ts";
 import { COLORS, PATTERNS } from "../data.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
+import { PAGE, spotOf } from "../pages.ts";
+import { drawPreview } from "../preview.ts";
 import { OPENINGS, openingOf } from "../sections.ts";
 import { lookOf, type Scheme } from "../theme.ts";
 
@@ -30,6 +32,43 @@ it("shows every pattern once, in order", () => {
 	);
 	assert.equal(openingOf(0), 1, "nothing worn: January");
 	assert.equal(openingOf(999), 1, "a pattern the book doesn't have");
+});
+
+it("has every pattern on one page, where a press wears it", () => {
+	const spots = OPENINGS.flatMap((_, at) => [spotOf(at, "left"), spotOf(at, "right")]).filter(
+		(spot) => spot !== undefined,
+	);
+	assert.deepEqual(
+		spots.map(({ pattern }) => pattern),
+		PATTERNS.map((_, at) => at + 1),
+	);
+	for (const { x, y, w, h } of spots)
+		assert.ok(x > 0 && y > 0 && x + w < PAGE.width && y + h < PAGE.height, "with paper around it to turn");
+});
+
+it("draws a preview in colours the theme has, for every pattern", (test) => {
+	// A canvas takes no notice of a colour it can't read: it would go on in the one before.
+	const used = new Set<unknown>();
+	const pen = new Proxy(
+		{},
+		{
+			get: (_, name) => (name === "measureText" ? () => ({ width: 10 }) : () => {}),
+			set: (_, name, value) => {
+				if (name === "fillStyle" || name === "strokeStyle") used.add(value);
+				return true;
+			},
+		},
+	) as CanvasRenderingContext2D;
+	Object.assign(globalThis, { document: {}, getComputedStyle: () => ({ getPropertyValue: () => "" }) });
+	test.after(() => {
+		for (const name of ["document", "getComputedStyle"]) Reflect.deleteProperty(globalThis, name);
+	});
+	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
+		for (const scheme of ["light", "dark"] as const) drawPreview(pen, hexes(pattern), scheme, 0, 0, 88, 113);
+	assert.deepEqual(
+		[...used].filter((color) => !/^#[0-9a-f]{6}$/.test(String(color))),
+		[],
+	);
 });
 
 it("reads in every pattern, light and dark, on the page and in the sidebar", () => {
