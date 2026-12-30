@@ -17,6 +17,7 @@ import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "r
 import styles from "./book.module.css";
 import { Booklet } from "./booklet.ts";
 import { messages } from "./messages.ts";
+import { takeOrigin } from "./origin.ts";
 import { colorsOf } from "./pages.ts";
 import { OPENINGS, openingOf, SECTIONS, sectionAt } from "./sections.ts";
 import { lessMotion, useScheme, useWearing, useWornKnown } from "./wearing.ts";
@@ -62,7 +63,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 				onPattern: (pattern, from) => now.current.wear(pattern, from),
 			});
 			booklet.current = book;
-			book.open(at);
+			book.open(at, takeOrigin());
 			return () => {
 				booklet.current = undefined;
 				book.dispose();

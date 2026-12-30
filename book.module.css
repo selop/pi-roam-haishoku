@@ -16,18 +16,37 @@
 	overflow: hidden;
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
+	background: none;
+}
 
-	/* Denser where the book lies, so the page shows around it. */
+/* Denser where the book lies, so the page shows around it. */
+.dialog::backdrop {
 	background: radial-gradient(
 		ellipse 75% 75% at 50% 45%,
 		color-mix(in oklab, var(--semantic-color-background-canvas) 62%, transparent) 40%,
 		color-mix(in oklab, var(--semantic-color-background-canvas) 8%, transparent)
 	);
-	animation: appear 250ms ease-out;
 }
 
-.dialog::backdrop {
-	background: none;
+/* The page behind steps back and the buttons come in while the book glides here from where it was pressed (booklet.ts). */
+@media (prefers-reduced-motion: no-preference) {
+	.dialog::backdrop {
+		animation: appear 900ms ease-in-out;
+	}
+
+	.canvas {
+		animation: appear 60ms ease-out;
+	}
+
+	:is(.corner, .noPicture) {
+		animation: appear 500ms 250ms ease-out backwards;
+	}
+
+	.foot {
+		animation:
+			appear 500ms 250ms ease-out backwards,
+			rise 700ms 250ms cubic-bezier(0.2, 0, 0, 1) backwards;
+	}
 }
 
 @keyframes appear {
@@ -36,9 +55,9 @@
 	}
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.dialog {
-		animation: none;
+@keyframes rise {
+	from {
+		transform: translateY(2rem);
 	}
 }
 

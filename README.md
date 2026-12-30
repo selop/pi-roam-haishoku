@@ -8,7 +8,7 @@ it: the sidebar, the buttons, the links, the code.
 
 - **Open it** by the swatch in the title bar, the command "Open the color booklet", or your settings, Preferences,
   Appearance. In a chat on a phone Ultimate's tabs take the title bar: press your initial at its end, and the swatch is
-  there, with its name beside it.
+  there, with its name beside it. The book comes out of what you pressed and opens on its way.
 - **See a pattern** before you wear it: its page shows Pi Roam's own page wearing it, light or dark as your theme
   is. A pattern of more colours is on a page of more parts: a chat alone, with changes, a terminal, an open file. They are
   recorded pages, whose projects and chats are made up, so nothing on them can be pressed and nothing is yours.
@@ -17,8 +17,8 @@ it: the sidebar, the buttons, the links, the code.
 - **Wear a pattern:** press its preview, or its number below the book. The seal 着 marks it. **Take it off** gives
   Pi Roam's own colours back.
 - It is yours alone, on all your devices, and goes with your theme: light, dark or the device's.
-- With less motion asked for by the device, pages change without turning. Without WebGL there are no pages and so
-  no previews; the buttons below the book stay, and the page behind them wears what you press.
+- With less motion asked for by the device, the book is there at once and pages change without turning. Without WebGL
+  there are no pages and so no previews; the buttons below the book stay, and the page behind them wears what you press.
 
 ## What the colours do
 
@@ -59,11 +59,13 @@ sections with their order still come from it, so what is said above about the li
 
 `theme.ts` makes a style sheet for Pi Roam's design tokens and Ultimate's from a pattern; `wearing.ts` puts it on the
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
-the book in three.js, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it. `scenes.ts` says which pattern is on which of
-the recorded pages in `scene/`; the server gives them out as the booklet opens. `picture.ts` has the browser lay one out in
-the very style sheet `theme.ts` gives the real page, as an SVG picture that goes onto the leaf. That takes about 50 ms a
-page, so the pages next to the open ones are made ahead, and `preview.ts` draws plain shapes until one is there and on
-leaves that fly past. three.js comes with every page's first load, as a plugin's page code can't be loaded later.
+the book in three.js, `origin.ts` where it comes from, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it.
+
+`scenes.ts` says which pattern is on which of the recorded pages in `scene/`; the server gives them out as the booklet
+opens. `picture.ts` has the browser lay one out in the very style sheet `theme.ts` gives the real page, as an SVG picture
+that goes onto the leaf. That takes about 80 ms a page, over a few frames, so it waits until the book lies still, and the
+pages next to the open ones are made ahead. Until one is there, and on leaves that fly past, `preview.ts` draws plain
+shapes. three.js comes with every page's first load, as a plugin's page code can't be loaded later.
 
 ## The scenes
 
