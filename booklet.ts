@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
+import type { Point } from "./origin.ts";
 import { drawCover, drawPage, hexesOf, PAGE, type Side, spotsOf } from "./pages.ts";
 import { OPENINGS } from "./sections.ts";
 
@@ -11,7 +12,7 @@ export type BookletEvents = {
 	/** The opening the book is at, or turns to. */
 	readonly onOpening: (opening: number) => void;
 	/** A pattern was pressed, at this point of the window. */
-	readonly onPattern: (pattern: number, at: { readonly x: number; readonly y: number }) => void;
+	readonly onPattern: (pattern: number, at: Point) => void;
 };
 
 /** A leaf in the air: from one opening to a later or an earlier one (a riffle's leaf stands for several). */
@@ -32,6 +33,17 @@ const PASSING = 5;
 /** The most leaves a riffle shows. */
 const RIFFLE = 7;
 
+/** How the book comes, in ms: it glides from where it was pressed to where it lies, its cover opening on the way. */
+const GLIDE = 1000;
+const COVER = { start: 470, time: 900 } as const;
+/** How high it is where it starts, in pixels: as the swatch. */
+const SMALL = 16;
+/** The longest step of its clock: what keeps a frame from being drawn holds the book up and doesn't make it jump. */
+const STEP = 40;
+
+const clamp = (t: number): number => Math.min(1, Math.max(0, t));
+/** Off softly, fastest after a third of the way, and a long landing. */
+const glide = (t: number): number => t * t * (6 - 8 * t + 3 * t * t);
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** A leaf's two sides over one bending geometry. */
@@ -215,7 +227,8 @@ export class Booklet {
 	#opening = 0;
 	/** How far the cover is open. */
 	#cover = 0;
-	#coverStart: number | undefined;
+	/** The book on its way here: from where, for how long, and when its last frame was; none once the cover is open. */
+	#coming: { readonly from: Point; time: number; last: number | undefined } | undefined;
 	#then = 0;
 	#tilt = { x: 0, y: 0, toX: 0, toY: 0 };
 	#frame = 0;
@@ -274,15 +287,15 @@ export class Booklet {
 		this.#fit();
 	}
 
-	/** Opens the cover, then turns to `opening`. */
-	open(opening: number) {
+	/** Comes out of `from`, a point of the window, opens the cover, then turns to `opening`. */
+	open(opening: number, from: Point) {
 		if (this.#still) {
 			this.#cover = 1;
 			this.#opening = opening;
 			this.#show();
 		} else {
 			this.#then = opening;
-			this.#coverStart = performance.now() + 250;
+			this.#coming = { from, time: 0, last: undefined };
 		}
 		this.#events.onOpening(opening);
 		this.#wake();
@@ -309,22 +322,33 @@ export class Booklet {
 		const forward = to > from;
 		// Leaves don't pass through each other: those still going the other way land first.
 		if (this.#turns.some((turn) => turn.to > turn.from !== forward)) this.#land();
-		const leaves = Math.min(RIFFLE, Math.abs(to - from));
+		const leaves = this.#leaves(to);
 		const now = performance.now();
 		const waiting = this.#turns.length;
-		for (let at = 0; at < leaves; at++) {
-			const step = (index: number) => from + Math.round(((to - from) * index) / leaves);
-			const turn = this.#lift(step(at), step(at + 1), leaves > 2 ? PASSING : SHARP);
+		for (const [at, leaf] of leaves.entries()) {
+			const turn = this.#lift(leaf.from, leaf.to, leaf.scale);
 			turn.fall = {
 				from: forward ? 0 : 1,
 				to: forward ? 1 : 0,
 				start: now + at * 75 + (waiting > 0 ? 40 : 0),
-				time: leaves > 2 ? 620 : 820,
+				time: leaves.length > 2 ? 620 : 820,
 			};
 		}
 		this.#opening = to;
 		this.#show();
 		this.#wake();
+	}
+
+	/** The leaves that take the book from where it is open to `to`. */
+	#leaves(to: number): readonly { readonly from: number; readonly to: number; readonly scale: number }[] {
+		const from = this.#opening;
+		const leaves = Math.min(RIFFLE, Math.abs(to - from));
+		const step = (index: number) => from + Math.round(((to - from) * index) / leaves);
+		return Array.from({ length: leaves }, (_, at) => ({
+			from: step(at),
+			to: step(at + 1),
+			scale: leaves > 2 ? PASSING : SHARP,
+		}));
 	}
 
 	/** Seals `pattern` as the one worn, and dresses the cover in it. */
@@ -442,6 +466,7 @@ export class Booklet {
 		const distance = Math.max(20.4 / 2 / half, (LEAF.width * 2 + 1.6) / 2 / half / this.#camera.aspect + 2);
 		this.#camera.position.set(0, -distance * 0.34, distance * 0.94);
 		this.#camera.lookAt(0, -0.1, 0.6);
+		this.#camera.updateMatrixWorld();
 		this.#camera.updateProjectionMatrix();
 		this.#wake();
 	}
@@ -453,13 +478,16 @@ export class Booklet {
 	readonly #draw = (now: number) => {
 		this.#frame = 0;
 		let moves = false;
-		if (this.#coverStart !== undefined) {
-			const t = Math.min(1, Math.max(0, (now - this.#coverStart) / 950));
-			this.#cover = ease(t);
-			if (t === 1) {
-				this.#coverStart = undefined;
+		const coming = this.#coming;
+		if (coming !== undefined) {
+			// The first frame is the slow one, so time runs from the second.
+			coming.time += coming.last === undefined ? 0 : Math.min(STEP, now - coming.last);
+			coming.last = now;
+			this.#cover = ease(clamp((coming.time - COVER.start) / COVER.time));
+			if (this.#cover === 1) {
+				this.#coming = undefined;
 				this.turnTo(this.#then);
-			}
+			} else this.#prepare();
 			moves = true;
 		}
 		let landed = false;
@@ -486,6 +514,52 @@ export class Booklet {
 		else if (this.#turns.length === 0) this.#tidy();
 	};
 
+	/** Makes one page the riffle after the cover needs, if one is missing: all at once they would hold it up. */
+	#prepare() {
+		const then = this.#then;
+		const pages: (readonly [number, Side, number])[] = [
+			[then, "left", SHARP],
+			[then, "right", SHARP],
+		];
+		for (const { from, to, scale } of this.#leaves(then))
+			pages.push([Math.min(from, to), "right", scale], [Math.max(from, to), "left", scale]);
+		const made = this.#textures.size;
+		for (const page of pages) {
+			const texture = this.#page(...page);
+			if (this.#textures.size === made) continue;
+			this.#renderer.initTexture(texture);
+			return;
+		}
+	}
+
+	/** Shows the book where it is on its way: the whole picture as small and as far aside as it is there still. */
+	#place(from: Point, come: number) {
+		const { clientWidth: width, clientHeight: height } = this.#canvas;
+		const camera = this.#camera;
+		camera.clearViewOffset();
+		// In pixels: what is `y` up from the middle of the closed book, `z` above the table.
+		const seen = (y: number, z: number) => {
+			const { x, y: up } = new THREE.Vector3(0, y, z).project(camera);
+			return { x: ((x + 1) / 2) * width, y: ((1 - up) / 2) * height };
+		};
+		const lies = seen(0, THICK / 2);
+		const now = seen(0, THICK / 2 + this.#book.position.z);
+		const small = SMALL / (seen(-LEAF.height / 2, THICK).y - seen(LEAF.height / 2, THICK).y);
+		const scale = small + (1 - small) * come;
+		// It can't come from under the buttons, where the picture ends.
+		const start = { x: from.x, y: Math.min(from.y, height - SMALL) };
+		// It grows out of there a little before it leaves.
+		const way = come ** 1.35;
+		camera.setViewOffset(
+			width,
+			height,
+			now.x - (start.x + (lies.x - start.x) * way) / scale,
+			now.y - (start.y + (lies.y - start.y) * way) / scale,
+			width / scale,
+			height / scale,
+		);
+	}
+
 	/** Lays everything where it is right now. */
 	#lay() {
 		// The leaves in the air belong to a stack by how far they are over.
@@ -502,7 +576,12 @@ export class Booklet {
 		this.#front.bend(curveOf(this.#cover, THICK, 0, true), this.#cover === 1 ? -0.03 : 0.03);
 		// Closed it lies in the middle, open its spine does.
 		this.#book.position.x = (-LEAF.width / 2) * (1 - this.#cover);
-		this.#book.rotation.set(this.#tilt.y, this.#tilt.x, (1 - this.#cover) * -0.12);
+		// On its way it faces the reader, held above the table by what that lowers its foot; it lies down as it lands.
+		const come = this.#coming === undefined ? 1 : glide(clamp(this.#coming.time / GLIDE));
+		this.#book.position.z = (1 - come) * 3;
+		this.#book.rotation.set(this.#tilt.y + (1 - come) * 0.35, this.#tilt.x, (1 - this.#cover) * -0.12 * come);
+		if (this.#coming === undefined) this.#camera.clearViewOffset();
+		else this.#place(this.#coming.from, come);
 	}
 
 	/** The page under a point of the window, and where on it, in mm. */
@@ -559,7 +638,8 @@ export class Booklet {
 	}
 
 	readonly #down = (event: PointerEvent) => {
-		if (event.button !== 0) return;
+		// A book on its way isn't turned: a double click on the swatch would hit it.
+		if (event.button !== 0 || this.#cover < 1) return;
 		this.#press = { x: event.clientX, y: event.clientY, side: this.#under(event)?.side, turn: undefined };
 	};
 

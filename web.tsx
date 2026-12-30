@@ -18,6 +18,7 @@ import { type PreferenceControlProps, preferenceView, usePreference } from "@ear
 import styles from "./book.module.css";
 import { Book } from "./book.tsx";
 import { messages } from "./messages.ts";
+import { useOrigin } from "./origin.ts";
 import { hexesOf } from "./pages.ts";
 import { colorsPlugin } from "./plugin.ts";
 import { Worn } from "./preferences.ts";
@@ -67,6 +68,7 @@ function BookButton() {
 	const [worn] = usePreference(Worn);
 	const href = useModalRouteHref();
 	useCommand(OpenBook, () => openModalRoute(BookRoute));
+	useOrigin(BookRoute);
 	const label = worn === 0 ? t("open") : t("openWorn", numbered(worn));
 	return (
 		<TitleBarItem id={colorsPlugin.id("button")}>
