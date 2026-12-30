@@ -20,6 +20,9 @@ function page() {
 		if (copy.style.getPropertyValue("--term-bg") !== "") {
 			copy.style.setProperty("--term-fg", "var(--semantic-color-text-primary)");
 			copy.style.setProperty("--term-bg", "var(--semantic-color-background-canvas)");
+			// Of the colours programs print in, the scenes have git's red alone.
+			for (const printed of copy.querySelectorAll('[style*="color:"]'))
+				if (printed.style.color !== "") printed.style.color = "var(--semantic-color-text-negative)";
 		}
 		// Nothing scrolls in a picture: no bars.
 		if (/auto|scroll/.test(style.overflowX + style.overflowY)) copy.style.overflow = "hidden";
