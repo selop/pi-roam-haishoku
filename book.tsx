@@ -2,7 +2,7 @@
 // fingers: the patterns of the open pages, the way back and on, and the sections. The page stays in sight behind it, so
 // that a pattern shows what it does the moment it is picked.
 
-import { Button, IconButton } from "@earendil-works/elanor-react";
+import { IconButton } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
 import {
 	ArrowBackIcon,
@@ -18,7 +18,7 @@ import styles from "./book.module.css";
 import { Booklet, type Edge } from "./booklet.ts";
 import { messages } from "./messages.ts";
 import { takeOrigin } from "./origin.ts";
-import { colorsOf } from "./pages.ts";
+import { colorsOf, hexesOf } from "./pages.ts";
 import { OPENINGS, openingOf, SECTIONS, sectionAt } from "./sections.ts";
 import { lessMotion, useScheme, useWearing, useWornKnown } from "./wearing.ts";
 
@@ -144,14 +144,27 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					ref={controls}
 					style={place && { left: place.left, top: place.top }}
 				>
-					<span className={styles.takeOff} data-worn={worn !== 0}>
-						<Button hierarchy="secondary" onClick={(event) => wear(0, pointOf(event))}>
-							{t("takeOff")}
-						</Button>
-					</span>
-					<IconButton aria-label={t("close")} density="default" hierarchy="secondary" onClick={close}>
+					<button
+						className={`${styles.control} ${styles.takeOff}`}
+						data-worn={worn !== 0}
+						onClick={(event) => wear(0, pointOf(event))}
+						type="button"
+					>
+						<span aria-hidden="true" className={styles.swatch}>
+							{hexesOf(worn).map((color) => (
+								<span key={color} style={{ background: color }} />
+							))}
+						</span>
+						{t("takeOff")}
+					</button>
+					<button
+						aria-label={t("close")}
+						className={`${styles.control} ${styles.close}`}
+						onClick={close}
+						type="button"
+					>
 						<CloseIcon />
-					</IconButton>
+					</button>
 				</div>
 			</div>
 			<div className={styles.foot}>

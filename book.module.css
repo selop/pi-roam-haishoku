@@ -108,17 +108,42 @@
 	&[data-beside="true"] {
 		flex-direction: row-reverse;
 	}
+}
 
-	& > * {
-		pointer-events: auto;
-		border-radius: var(--semantic-dimension-radius-small);
-		box-shadow: var(--semantic-shadow-popup);
+.control {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-block-size: 2.25rem;
+	padding: 0;
+	border: 1px solid color-mix(in oklab, var(--semantic-color-text-primary) 14%, transparent);
+	border-radius: 999px;
+	background: var(--semantic-color-background-surface);
+	box-shadow: var(--semantic-shadow-popup);
+	color: var(--semantic-color-text-primary);
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+	pointer-events: auto;
+
+	&:hover {
+		background: var(--semantic-color-background-fill-secondary-hover);
 	}
 }
 
+.close {
+	inline-size: 2.25rem;
+
+	& > svg {
+		inline-size: 1.125rem;
+		block-size: 1.125rem;
+	}
+}
+
+/* It shows what it takes off. */
 .takeOff {
-	display: flex;
-	background: var(--semantic-color-background-surface);
+	padding-inline: 0.75rem 0.875rem;
 
 	/* Its room stays, so that nothing moves when it comes. */
 	&[data-worn="false"] {
@@ -238,21 +263,19 @@
 	}
 }
 
-:is(.pattern, .sections > button):focus-visible {
+:is(.pattern, .sections > button, .control):focus-visible {
 	outline: 2px solid var(--semantic-color-focus-ring);
 	outline-offset: -2px;
 }
 
+.control:focus-visible {
+	outline-offset: 2px;
+}
+
 @media (pointer: coarse) {
-	.controls button {
+	.control {
 		min-inline-size: 2.75rem;
 		min-block-size: 2.75rem;
-
-		/* An icon button's fill is drawn apart from it. */
-		&::before {
-			min-inline-size: 100%;
-			min-block-size: 100%;
-		}
 	}
 
 	.sections > button {
