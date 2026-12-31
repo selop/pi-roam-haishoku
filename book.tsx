@@ -15,7 +15,7 @@ import {
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./book.module.css";
-import { Booklet } from "./booklet.ts";
+import { Booklet, type Edge } from "./booklet.ts";
 import { messages } from "./messages.ts";
 import { takeOrigin } from "./origin.ts";
 import { colorsOf } from "./pages.ts";
@@ -27,6 +27,26 @@ function pointOf({ clientX: x, clientY: y, currentTarget }: MouseEvent) {
 	if (x !== 0 || y !== 0) return { x, y };
 	const box = currentTarget.getBoundingClientRect();
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** How far the controls keep from the book, in pixels: it leans that much towards them with the pointer. */
+const GAP = 14;
+
+/**
+ * Where the controls go: beside the open book's upper right corner, or above it where the window ends too soon. `room` is
+ * the window without its margins; `box` always has the room of both controls, so that neither moves the other.
+ */
+function placeOf({ top, bottom, head }: Edge, room: HTMLElement, box: HTMLElement) {
+	const { offsetWidth: width, offsetHeight: height } = box;
+	const right = room.offsetLeft + room.clientWidth;
+	const lean = (bottom.x - top.x) / (bottom.y - top.y);
+	const x = top.x + lean * height + GAP;
+	const beside = x + width <= right;
+	return {
+		beside,
+		left: (beside ? x : Math.min(top.x, right) - width) - room.offsetLeft,
+		top: Math.max(0, (beside ? top.y : head - GAP - height) - room.offsetTop),
+	};
 }
 
 /** The booklet, once it is known which pattern to open it at. */
@@ -43,8 +63,11 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const booklet = useRef<Booklet>(undefined);
 	const sections = useRef<HTMLElement>(null);
+	const room = useRef<HTMLDivElement>(null);
+	const controls = useRef<HTMLDivElement>(null);
 	const [opening, setOpening] = useState(() => openingOf(worn));
 	const [picture, setPicture] = useState(true);
+	const [place, setPlace] = useState<ReturnType<typeof placeOf>>();
 	const now = useRef({ opening, worn, scheme, wear });
 	useLayoutEffect(() => {
 		now.current = { opening, worn, scheme, wear };
@@ -61,6 +84,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 				ask: (call) => host.root(call, BACKGROUND_CONTEXT),
 				onOpening: setOpening,
 				onPattern: (pattern, from) => now.current.wear(pattern, from),
+				onFit: (edge) => setPlace(placeOf(edge, room.current!, controls.current!)),
 			});
 			booklet.current = book;
 			book.open(at, takeOrigin());
@@ -113,15 +137,22 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			) : (
 				<p className={styles.noPicture}>{t("noPicture")}</p>
 			)}
-			<div className={styles.corner}>
-				{worn === 0 ? null : (
-					<Button hierarchy="secondary" onClick={(event) => wear(0, pointOf(event))}>
-						{t("takeOff")}
-					</Button>
-				)}
-				<IconButton aria-label={t("close")} hierarchy="secondary" onClick={close}>
-					<CloseIcon />
-				</IconButton>
+			<div className={styles.room} ref={room}>
+				<div
+					className={styles.controls}
+					data-beside={place?.beside}
+					ref={controls}
+					style={place && { left: place.left, top: place.top }}
+				>
+					<span className={styles.takeOff} data-worn={worn !== 0}>
+						<Button hierarchy="secondary" onClick={(event) => wear(0, pointOf(event))}>
+							{t("takeOff")}
+						</Button>
+					</span>
+					<IconButton aria-label={t("close")} density="default" hierarchy="secondary" onClick={close}>
+						<CloseIcon />
+					</IconButton>
+				</div>
 			</div>
 			<div className={styles.foot}>
 				<ErrorLine text={error} />
