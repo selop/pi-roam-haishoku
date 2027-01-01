@@ -3,6 +3,7 @@
 
 import { COLORS, type Color, PATTERNS } from "./data.ts";
 import { type Area, type Hint, nearestIn } from "./hint.ts";
+import { lookHere } from "./picture.ts";
 import { drawPreview } from "./preview.ts";
 import { PLACED } from "./scene/places.ts";
 import { sceneOf, TALL } from "./scenes.ts";
@@ -26,6 +27,8 @@ export type Side = "left" | "right";
 type Pen = CanvasRenderingContext2D;
 
 const PAPER = "#ffffff";
+/** The colour of the cover, inside too. */
+export const BOARD = "#f4f3f1";
 const INK = "#26262a";
 const EN = 'Optima, Candara, "Gill Sans", "Noto Sans", sans-serif';
 
@@ -127,6 +130,14 @@ export function spotOf(opening: number, side: Side): Spot | undefined {
 		: { pattern, x: side === "left" ? 7 : 10, y: 13, w: PREVIEW.width, h: PREVIEW.height + FOOT.top + FOOT.height };
 }
 
+/** The pattern in sight on page `side` of `opening`: its own, or what shows through the paper from overleaf. */
+export const seenOn = (opening: number, side: Side): number | undefined =>
+	(spotOf(opening, side) ?? spotOf(...overleaf(opening, side)))?.pattern;
+
+/** The page on the other side of the leaf. */
+const overleaf = (opening: number, side: Side): readonly [opening: number, side: Side] =>
+	side === "right" ? [opening + 1, "left"] : [opening - 1, "right"];
+
 function text(
 	pen: Pen,
 	words: string,
@@ -178,7 +189,7 @@ function drawPattern(pen: Pen, spot: Spot, { worn, scheme }: Dress, pictures: Pi
 	pen.beginPath();
 	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
 	pen.clip();
-	if (picture === undefined) drawPreview(pen, sceneOf(pattern, colors.length), colors, scheme, x, y, w);
+	if (picture === undefined) drawPreview(pen, sceneOf(pattern, colors.length), lookHere(), colors, scheme, x, y, w);
 	else pen.drawImage(picture, x, y, w, PREVIEW.height);
 	pen.restore();
 	// A light page would end in the paper without an edge.
@@ -262,6 +273,13 @@ export function drawPage(
 	scale: number,
 ): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
+	// Beside the first page and the last one there is no paper but the cover.
+	const [first, last] = [opening === 0 && side === "left", opening === OPENINGS.length - 1 && side === "right"];
+	if (first || last) {
+		pen.fillStyle = BOARD;
+		pen.fillRect(0, 0, PAGE.width, PAGE.height);
+		return canvas;
+	}
 	// The paper is thin: on a page without a preview, whose colours it would change, the other side of the leaf shows
 	// through, faintly and mirrored.
 	if (spotOf(opening, side) === undefined) {
@@ -269,7 +287,7 @@ export function drawPage(
 		pen.globalAlpha = 0.05;
 		pen.translate(PAGE.width, 0);
 		pen.scale(-1, 1);
-		drawSide(pen, side === "right" ? opening + 1 : opening - 1, side === "right" ? "left" : "right", dress, pictures);
+		drawSide(pen, ...overleaf(opening, side), dress, pictures);
 		pen.restore();
 	}
 	drawSide(pen, opening, side, dress, pictures);
@@ -281,7 +299,7 @@ export function drawCover(worn: number, scale: number): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
 	const own = hexesOf(worn);
 	const colors = own.length === 0 ? PLAIN : own;
-	pen.fillStyle = "#f4f3f1";
+	pen.fillStyle = BOARD;
 	pen.fillRect(0, 0, PAGE.width, PAGE.height);
 	text(pen, "Color", 12, 27, 13, { width: 81 });
 	text(pen, "combinations", 12, 40, 13, { width: 81 });
