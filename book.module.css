@@ -266,10 +266,11 @@
 	}
 }
 
-/* The fields of one's own patterns, over the foot and under the pages they belong to: the book keeps its room. */
+/* The fields of one's own patterns, over the foot and under the pages they belong to: the book keeps its room. While a
+ * phone's keyboard covers the foot they are above that (keyboard.ts). */
 .editors {
 	position: absolute;
-	inset: auto 0 100%;
+	inset: auto 0 max(100%, var(--covered, 0px));
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 0.5rem;
@@ -486,6 +487,66 @@
 	.soft {
 		order: -1;
 		flex-basis: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.editors {
+		transition: inset-block-end 200ms ease-out;
+	}
+}
+
+/* A phone on its side with its keyboard up has room for one row: the colours, the value typed, and × beside them. */
+.dialog[data-tight] {
+	& .room {
+		inset-block-start: 0.3rem;
+	}
+
+	& .controls {
+		/* biome-ignore lint/complexity/noImportantStyles: where it is beside the book stands in its own style */
+		inset: 0 0 auto auto !important;
+		flex-direction: row;
+	}
+
+	& .takeOff {
+		visibility: hidden;
+	}
+
+	& .editors {
+		grid-template-columns: minmax(0, 1fr);
+		margin-inline: env(safe-area-inset-left, 0px) calc(3.5rem + env(safe-area-inset-right, 0px));
+		max-inline-size: none;
+		padding-block-end: 0;
+	}
+
+	& .editor {
+		flex-direction: row;
+		padding-block: 0.25rem;
+
+		&[data-shown="false"] {
+			display: none;
+		}
+	}
+
+	& .fields {
+		flex: 1;
+		min-inline-size: 0;
+		display: flex;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	& .field {
+		flex: 1 0 2.75rem;
+		padding-block: 0;
+
+		& > span:not(.ground, .add) {
+			display: none;
+		}
+	}
+
+	& :is(.which, .soft, .gap, .deed) {
+		display: none;
 	}
 }
 

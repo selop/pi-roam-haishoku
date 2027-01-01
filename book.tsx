@@ -22,6 +22,7 @@ import { copyOf, namesOf, startOf } from "./custom.ts";
 import { Editors } from "./editor.tsx";
 import type { Chip } from "./flight.ts";
 import { PageHint } from "./hint.ts";
+import { keepAboveKeyboard } from "./keyboard.ts";
 import { leave } from "./leave.ts";
 import { messages } from "./messages.ts";
 import { useMaking, useMine } from "./mine.ts";
@@ -190,6 +191,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 		dialog.current?.showModal();
 	}, []);
 	useEffect(() => handPressesOn(dialog.current!, () => canvas.current), []);
+	useEffect(() => keepAboveKeyboard(dialog.current!), []);
 
 	useEffect(() => {
 		const { opening: at, press: _press, point: _point, openAt: _openAt, ...dress } = now.current;
