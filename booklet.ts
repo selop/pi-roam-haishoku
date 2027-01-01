@@ -96,15 +96,15 @@ const STEP = 40;
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** A leaf's two sides over one bending geometry. */
-class Leaf<Side extends THREE.Material> {
+class Leaf<Skin extends THREE.Material> {
 	readonly group = new THREE.Group();
 	readonly #geometry = new THREE.PlaneGeometry(1, 1, COLUMNS, 1);
 	readonly #behind = new THREE.BufferGeometry();
-	readonly front: Side;
-	readonly back: Side;
+	readonly front: Skin;
+	readonly back: Skin;
 
 	/** `back` is a material for back sides. */
-	constructor(front: Side, back: Side) {
+	constructor(front: Skin, back: Skin) {
 		this.front = front;
 		this.back = back;
 		// The back shows the same surface from behind, where its picture would be mirrored.
@@ -583,8 +583,10 @@ export class Booklet {
 		this.#way = { by: Math.sign(to - this.#opening), since: now, leafs: now - this.#way.since < LEAFS };
 	}
 
-	/** Changes what the pages wear: the seal, and all previews with the theme's scheme. Those in sight keep their print
-	 * until the new one is made and comes up (`#picture`). */
+	/**
+	 * Changes what the pages wear: the seal, and all previews with the theme's scheme. Those in sight keep their print
+	 * until the new one is made and comes up (`#picture`).
+	 */
 	dress(dress: Dress) {
 		if (dress.worn === this.#dress.worn && dress.scheme === this.#dress.scheme) return;
 		if (dress.scheme !== this.#dress.scheme) this.#pictures = new Map();

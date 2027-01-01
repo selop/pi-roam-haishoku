@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A page of the booklet no longer jumps from plain shapes to its picture: the picture comes up on the paper like ink, where
+  the shapes were. So do the seal, and all pages when the theme goes light or dark.
+- A riffle lands on a sharp page, and leaves lie down without a last little drop.
 - After the months come six times of day, Dawn to Night, in place of Kimono to Others: each has the patterns that look
   like it, so their numbers no longer run in order there.
 - Wear a pattern, and each of its colours lifts off the page of the booklet, flies onto Pi Roam as a drop and floods the

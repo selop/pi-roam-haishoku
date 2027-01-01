@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { Texture } from "three";
 import { contrast, hex } from "../color.ts";
 import { COLORS, PATTERNS } from "../data.ts";
 import { cutTo, polygonOf, uncovered } from "../flood.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
 import { chipAt, chipsOf, hintOf, PAGE, spotOf } from "../pages.ts";
+import { Print } from "../paper.ts";
 import { drawPreview } from "../preview.ts";
 import { PLACED } from "../scene/places.ts";
 import PLAIN from "../scene/plain.ts";
@@ -299,4 +301,29 @@ it("knows on every preview what each colour dresses", () => {
 				assert.equal(chipAt(spot, spot.x + 1, spot.y + 1), undefined, "the preview is none");
 			}
 	}
+});
+
+it("keeps a page's old print until the new one has come up, and no longer", () => {
+	const gone: string[] = [];
+	const texture = (name: string) => {
+		const made = new Texture();
+		made.addEventListener("dispose", () => gone.push(name));
+		return made;
+	};
+	const print = new Print(1, "left", 11, "shapes", texture("shapes"));
+	assert.equal(print.move(16, false), false, "a first print is there at once");
+	print.renew("picture", texture("picture"));
+	assert.equal(print.came, 0);
+	let frames = 0;
+	for (let before = 0; print.move(16, false); before = print.came, frames++) {
+		assert.ok(print.came > before);
+		assert.deepEqual(gone, []);
+	}
+	assert.ok(frames * 16 >= 250 && frames * 16 <= 450, `${frames} frames`);
+	assert.deepEqual([gone, print.came, print.before], [["shapes"], 1, undefined]);
+	// Closed midway, both are let go of.
+	print.renew("sealed", texture("sealed"));
+	print.move(16, false);
+	print.dispose();
+	assert.deepEqual(gone.toSorted(), ["picture", "sealed", "shapes"]);
 });
