@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Patterns of your own: the booklet's last section, Custom, has a page for each, and always an empty one that starts a new
+  one. Set the color of each part: buttons and links, the sidebar, your messages, and with each further color what is
+  beside the chat, the terminals, the files and the message box. Three to seven colors, picked, typed or pasted; the page
+  of the booklet follows while you pick, and so does Pi Roam if it wears the pattern. Words stay readable whatever you
+  pick; where a color is changed for that, its field shows how.
+- "Make it my own" under each page of the book copies its colors to Custom as a start.
+- Your patterns are saved by themselves, for you alone, on all your devices, up to 20 of them.
 - A page of the booklet no longer jumps from plain shapes to its picture: the picture comes up on the paper like ink, where
   the shapes were. So do the seal, and all pages when the theme goes light or dark.
 - A riffle lands on a sharp page, and leaves lie down without a last little drop.

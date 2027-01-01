@@ -4,6 +4,7 @@
 
 import { areasOf } from "./flight.ts";
 import { type Box, clamp, farOf, glide, type Point } from "./flood.ts";
+import type { Outfit } from "./theme.ts";
 
 export type Area = { readonly box: Box; readonly corner: number };
 
@@ -152,13 +153,13 @@ export class PageHint {
 		this.#glow = new Glow(3, 0.26, still);
 	}
 
-	/** Shows where colour `at` of `colors` goes, running there from `from`; no colours: nothing any more. */
-	show(colors: readonly string[], at: number, from: Point) {
+	/** Shows where colour `at` of `outfit` goes, running there from `from`; none: nothing any more. */
+	show(outfit: Outfit | undefined, at: number, from: Point) {
 		// While a pattern comes over the page the canvas is its.
 		if (document.documentElement.dataset.wearing !== undefined) return;
 		const view: Box = { x: 0, y: 0, w: innerWidth, h: innerHeight };
-		const color = colors[at];
-		const found = color === undefined ? undefined : areasOf(colors, at, view);
+		const color = outfit?.colors[at];
+		const found = outfit && areasOf(outfit, at, view);
 		if (found === undefined || color === undefined) {
 			this.#glow.show(undefined);
 			if (this.#frame === 0 && this.#canvas.width > 0) this.#wake();

@@ -5,25 +5,30 @@
 import { IconButton } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
 import {
+	AddIcon,
 	ArrowBackIcon,
 	ChevronRightIcon,
 	CloseIcon,
+	EditIcon,
 	ErrorLine,
 	useHost,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
-import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import styles from "./book.module.css";
 import { Booklet, type Edge, type Pointed } from "./booklet.ts";
+import { copyOf, namesOf, startOf } from "./custom.ts";
+import { Editors } from "./editor.tsx";
 import type { Chip } from "./flight.ts";
 import { PageHint } from "./hint.ts";
 import { messages } from "./messages.ts";
+import { useMaking, useMine } from "./mine.ts";
 import { takeOrigin } from "./origin.ts";
-import { colorsOf, hexesOf } from "./pages.ts";
+import { LIMIT } from "./own.ts";
 import { handPressesOn } from "./press.ts";
-import { OPENINGS, openingOf, SECTIONS, sectionAt } from "./sections.ts";
-import { lessMotion, settled, useScheme, useWearing, useWornKnown } from "./wearing.ts";
+import { EMPTY, isPrinted, Layout, type Page } from "./sections.ts";
+import { lessMotion, settled, useScheme, useWearing, useWorn } from "./wearing.ts";
 
 /** Where the colours lie that `button` shows. */
 const chipsIn = (button: HTMLElement): readonly Chip[] =>
@@ -51,27 +56,43 @@ const GAP = 14;
  * Where the controls go: beside the open book's upper right corner, or above it where the window ends too soon. `room` is
  * the window without its margins; `box` always has the room of both controls, so that neither moves the other.
  */
-function placeOf({ top, bottom, head }: Edge, room: HTMLElement, box: HTMLElement) {
+function placeOf({ top, bottom, head, below }: Edge, room: HTMLElement, box: HTMLElement) {
 	const { offsetWidth: width, offsetHeight: height } = box;
 	const right = room.offsetLeft + room.clientWidth;
 	const lean = (bottom.x - top.x) / (bottom.y - top.y);
 	const x = top.x + lean * height + GAP;
 	const beside = x + width <= right;
 	return {
+		below,
 		beside,
 		left: (beside ? x : Math.min(top.x, right) - width) - room.offsetLeft,
 		top: Math.max(0, (beside ? top.y : head - GAP - height) - room.offsetTop),
 	};
 }
 
-/** The booklet, once it is known which pattern to open it at. */
+/** Where the button under a page goes, if there is a book with one. */
+const copyAt = (below: Edge["below"] | undefined, side: number) => {
+	const at = below?.[side === 0 ? "left" : "right"];
+	return at && { left: at.x, top: at.y + GAP };
+};
+
+/** The booklet, once it is known which pattern to open it at, and what the person's own are. */
 export function Book({ close }: ModalRouteProps) {
-	return useWornKnown() ? <OpenBook close={close} /> : null;
+	const known = useWorn() !== undefined;
+	return useMine() !== undefined && known ? <OpenBook close={close} /> : null;
 }
 
 function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const { t } = useMessages(messages);
 	const { worn, wear, error } = useWearing();
+	const mine = useMine()!;
+	const making = useMaking();
+	const layout = useMemo(() => new Layout(mine), [mine]);
+	const full = mine.length >= LIMIT;
+	const blank = useMemo(() => {
+		const does = full ? t("blankFull", LIMIT) : t(worn === 0 ? "blankPlain" : "blankWorn");
+		return [t("blank"), ...does.split("\n")];
+	}, [t, full, worn]);
 	const scheme = useScheme();
 	const host = useHost();
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -85,7 +106,20 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const sections = useRef<HTMLElement>(null);
 	const room = useRef<HTMLDivElement>(null);
 	const controls = useRef<HTMLDivElement>(null);
-	const [opening, setOpening] = useState(() => openingOf(worn));
+	const [opening, setOpening] = useState(() => layout.openingOf(worn));
+	/** The opening whose fields are shown: many at once would hold up the leaf that sets off. */
+	const [fieldsAt, setFieldsAt] = useState(opening);
+	const openAt = (at: number) => {
+		setOpening(at);
+		startTransition(() => setFieldsAt(at));
+	};
+	// Laid out anew, the book stays open where it is: at once, so that no field is lost that is in use.
+	const [laid, setLaid] = useState(layout);
+	if (laid !== layout) {
+		setLaid(layout);
+		setOpening(layout.openingAfter(laid, opening));
+		setFieldsAt(layout.openingAfter(laid, fieldsAt));
+	}
 	const [picture, setPicture] = useState(true);
 	const [place, setPlace] = useState<ReturnType<typeof placeOf>>();
 	/** Wears `pattern`; once the page does, the book comes again if it had stepped back. */
@@ -108,11 +142,34 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			onLift: () => booklet.current?.stepBack(true),
 		});
 	};
+	/** The pattern just made. */
+	const [made, setMade] = useState<number>();
+	const make = async (from: Parameters<typeof making.make>[0]) => {
+		const pattern = await making.make(from);
+		if (pattern !== undefined) setMade(pattern);
+	};
+	const start = () => {
+		const own = mine.find(({ pattern }) => pattern === worn);
+		void make(startOf(own ?? (isPrinted(worn) ? copyOf(worn) : undefined)));
+	};
+	const press = (pattern: number, chips: readonly Chip[]) => {
+		if (pattern !== EMPTY) fly(pattern, chips);
+		else if (!full) start();
+	};
+	/** Deletes one of the person's own; the page takes it off first if it wears it. */
+	const remove = async (pattern: number, press: MouseEvent) => {
+		if (pattern === worn) {
+			put(0, pointOf(press));
+			await settled();
+		}
+		await making.remove(pattern);
+	};
 	/** Shows on the page behind what a colour dresses there. */
 	const point = (pointed: Pointed | undefined) => {
 		if (ink.current === null) return;
 		hint.current ??= new PageHint(ink.current, lessMotion());
-		hint.current.show(pointed ? hexesOf(pointed.pattern) : [], pointed?.at ?? 0, pointed?.from ?? { x: 0, y: 0 });
+		const outfit = pointed && layout.pageOf(pointed.pattern)?.outfit;
+		hint.current.show(outfit, pointed?.at ?? 0, pointed?.from ?? { x: 0, y: 0 });
 	};
 	/** The same for a colour on a button below the book, and on its page in it. */
 	const pointBelow = (pointed: Pointed | undefined) => {
@@ -123,9 +180,9 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 		booklet.current?.showColor(pointed?.pattern, pointed?.at);
 	};
 	useEffect(() => () => hint.current?.stop(), []);
-	const now = useRef({ opening, worn, scheme, fly, point });
+	const now = useRef({ opening, openAt, layout, worn, scheme, blank, press, point });
 	useLayoutEffect(() => {
-		now.current = { opening, worn, scheme, fly, point };
+		now.current = { opening, openAt, layout, worn, scheme, blank, press, point };
 	});
 
 	useLayoutEffect(() => {
@@ -134,13 +191,13 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	useEffect(() => handPressesOn(dialog.current!, () => canvas.current), []);
 
 	useEffect(() => {
-		const { opening: at, worn: wearing, scheme: theme } = now.current;
+		const { opening: at, press: _press, point: _point, openAt: _openAt, ...dress } = now.current;
 		try {
-			const book = new Booklet(canvas.current!, { worn: wearing, scheme: theme }, lessMotion(), {
+			const book = new Booklet(canvas.current!, dress, lessMotion(), {
 				ask: (call) => host.root(call, BACKGROUND_CONTEXT),
-				onOpening: setOpening,
+				onOpening: (at) => now.current.openAt(at),
 				onColor: (pointed) => now.current.point(pointed),
-				onPattern: (pattern, chips) => now.current.fly(pattern, chips),
+				onPattern: (pattern, chips) => now.current.press(pattern, chips),
 				onFit: (edge) => setPlace(placeOf(edge, room.current!, controls.current!)),
 			});
 			booklet.current = book;
@@ -166,7 +223,10 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 		};
 	}, [worn, scheme]);
 
-	const section = sectionAt(opening);
+	// Colours that change are followed at once.
+	useLayoutEffect(() => booklet.current?.lay(layout, blank), [layout, blank]);
+
+	const section = layout.sectionAt(opening);
 	useEffect(() => {
 		const list = sections.current;
 		const tab = list?.children[section];
@@ -175,11 +235,20 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	}, [section]);
 
 	const turnTo = (to: number) => {
-		const at = Math.min(OPENINGS.length - 1, Math.max(0, to));
-		if (booklet.current === undefined) setOpening(at);
+		const at = Math.min(layout.last, Math.max(0, to));
+		if (booklet.current === undefined) openAt(at);
 		else booklet.current.turnTo(at);
 	};
-	const shown = OPENINGS[opening];
+	/** The one of them last turned to, as soon as the book has its page. */
+	const turned = useRef<number>(undefined);
+	useEffect(() => {
+		if (made === undefined || made === turned.current || layout.pageOf(made) === undefined) return;
+		turned.current = made;
+		turnTo(layout.openingOf(made));
+	});
+	const pages = layout.pagesOf(opening);
+
+	const wornColors = layout.pageOf(worn)?.outfit?.colors ?? [];
 
 	return (
 		<dialog
@@ -192,6 +261,8 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			onKeyDown={(event) => {
 				// Pi Roam's own keys belong to the page behind.
 				event.stopPropagation();
+				// In a field they move in its text.
+				if (event.target instanceof HTMLInputElement) return;
 				if (event.key === "ArrowRight") turnTo(opening + 1);
 				else if (event.key === "ArrowLeft") turnTo(opening - 1);
 			}}
@@ -220,8 +291,9 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 						type="button"
 					>
 						<span aria-hidden="true" className={styles.swatch}>
-							{hexesOf(worn).map((color) => (
-								<span key={color} style={{ background: color }} />
+							{wornColors.map((color, at) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: a colour is its place
+								<span key={at} style={{ background: color }} />
 							))}
 						</span>
 						{t("takeOff")}
@@ -236,8 +308,35 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					</button>
 				</div>
 			</div>
+			<div className={styles.copies}>
+				{pages.map(({ pattern, label }, side) =>
+					isPrinted(pattern) ? (
+						<button
+							aria-label={t("copyOf", label)}
+							className={`${styles.control} ${styles.copy}`}
+							key={pattern}
+							onClick={() => void make(copyOf(pattern))}
+							style={copyAt(place?.below, side)}
+							title={t("copyOf", label)}
+							type="button"
+						>
+							<EditIcon />
+							{t("copy")}
+						</button>
+					) : null,
+				)}
+			</div>
 			<div className={styles.foot}>
-				<ErrorLine text={error} />
+				<Editors
+					made={made}
+					onChange={making.change}
+					onPoint={pointBelow}
+					onRemove={remove}
+					onRest={making.save}
+					pages={layout.pagesOf(fieldsAt)}
+					worn={worn}
+				/>
+				<ErrorLine text={error ?? making.error} />
 				<div className={styles.turn}>
 					<IconButton
 						aria-label={t("previous")}
@@ -248,41 +347,20 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 						<ArrowBackIcon />
 					</IconButton>
 					<div className={styles.patterns}>
-						{shown?.kind === "patterns"
-							? shown.patterns.map((pattern) => {
-									const number = String(pattern).padStart(3, "0");
-									const colors = colorsOf(pattern);
-									return (
-										<button
-											aria-label={t("wear", number, colors.map(([, , , english]) => english).join(", "))}
-											aria-pressed={pattern === worn}
-											className={styles.pattern}
-											key={pattern}
-											onClick={(event) => fly(pattern, chipsIn(event.currentTarget))}
-											onPointerLeave={() => pointBelow(undefined)}
-											onPointerMove={({ target, pointerType, clientX: x, clientY: y }) => {
-												if (pointerType !== "mouse" || !(target instanceof HTMLElement)) return;
-												const at = target.dataset.color;
-												pointBelow(
-													at === undefined ? undefined : { pattern, at: Number(at), from: { x, y } },
-												);
-											}}
-											type="button"
-										>
-											<span>{number}</span>
-											<span className={styles.colors}>
-												{colors.map(([hex], at) => (
-													<span data-color={at} key={hex} style={{ background: hex }} />
-												))}
-											</span>
-										</button>
-									);
-								})
-							: null}
+						{pages.map((page) => (
+							<PatternButton
+								full={full}
+								key={page.pattern}
+								onPoint={pointBelow}
+								onPress={press}
+								page={page}
+								worn={page.pattern === worn}
+							/>
+						))}
 					</div>
 					<IconButton
 						aria-label={t("next")}
-						disabled={opening === OPENINGS.length - 1}
+						disabled={opening === layout.last}
 						hierarchy="tertiary"
 						onClick={() => turnTo(opening + 1)}
 					>
@@ -290,11 +368,11 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					</IconButton>
 				</div>
 				<nav aria-label={t("sections")} className={styles.sections} ref={sections}>
-					{SECTIONS.map(({ key, patterns, tab }, at) => (
+					{layout.sections.map(({ key, patterns, tab }, at) => (
 						<button
 							aria-current={at === section}
 							key={key}
-							onClick={() => turnTo(openingOf(patterns[0]!))}
+							onClick={() => turnTo(layout.openingOf(patterns[0]!))}
 							style={{ borderTopColor: tab }}
 							type="button"
 						>
@@ -306,5 +384,61 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: it takes no focus and only shows colours pass */}
 			<canvas aria-hidden="true" className={styles.drops} height={0} ref={drops} width={0} />
 		</dialog>
+	);
+}
+
+/** A page of the open ones as a button: it wears the pattern, or begins one on the empty page. */
+function PatternButton({
+	page: { pattern, label, outfit },
+	worn,
+	full,
+	onPress,
+	onPoint,
+}: {
+	readonly page: Page;
+	readonly worn: boolean;
+	readonly full: boolean;
+	readonly onPress: (pattern: number, chips: readonly Chip[]) => void;
+	readonly onPoint: (pointed: Pointed | undefined) => void;
+}) {
+	const { t } = useMessages(messages);
+	if (outfit === undefined)
+		return (
+			<button
+				className={`${styles.pattern} ${styles.start}`}
+				disabled={full}
+				onClick={() => onPress(pattern, [])}
+				title={full ? t("full", LIMIT) : undefined}
+				type="button"
+			>
+				<AddIcon />
+				{t("start")}
+			</button>
+		);
+	const { colors } = outfit;
+	return (
+		<button
+			aria-label={
+				isPrinted(pattern) ? t("wear", label, namesOf(pattern).join(", ")) : t("wearOwn", label, colors.join(", "))
+			}
+			aria-pressed={worn}
+			className={styles.pattern}
+			onClick={(event) => onPress(pattern, chipsIn(event.currentTarget))}
+			onPointerLeave={() => onPoint(undefined)}
+			onPointerMove={({ target, pointerType, clientX: x, clientY: y }) => {
+				if (pointerType !== "mouse" || !(target instanceof HTMLElement)) return;
+				const at = target.dataset.color;
+				onPoint(at === undefined ? undefined : { pattern, at: Number(at), from: { x, y } });
+			}}
+			type="button"
+		>
+			<span>{label}</span>
+			<span className={styles.colors}>
+				{colors.map((color, at) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a colour is its place
+					<span data-color={at} key={at} style={{ background: color }} />
+				))}
+			</span>
+		</button>
 	);
 }

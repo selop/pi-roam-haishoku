@@ -34,6 +34,7 @@
 }
 
 :root[data-wearing]::view-transition-group(booklet-foot),
+:root[data-wearing]::view-transition-group(booklet-copies),
 :root[data-wearing]::view-transition-group(booklet-controls) {
 	z-index: 3;
 }
@@ -49,11 +50,14 @@
 	animation-delay: 300ms;
 }
 
-/* The controls beside the book are there at once, in what the page wears. */
+/* The controls beside and under the book are there at once, in what the page wears. */
+:root[data-wearing]::view-transition-old(booklet-copies),
 :root[data-wearing]::view-transition-old(booklet-controls) {
 	display: none;
 }
 
+:root[data-wearing]::view-transition-group(booklet-copies),
+:root[data-wearing]::view-transition-new(booklet-copies),
 :root[data-wearing]::view-transition-group(booklet-controls),
 :root[data-wearing]::view-transition-new(booklet-controls) {
 	animation: none;

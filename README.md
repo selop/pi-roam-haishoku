@@ -15,7 +15,8 @@ Or press "Add plugin" on Pi Roam's Plugins page and enter the part from `git:` o
 ## Use
 
 Press the swatch in the title bar (on a phone with Ultimate, your initial first). Turn the pages and press one to wear it.
-"Take it off" brings Pi Roam's own colors back.
+"Take it off" brings Pi Roam's own colors back. "Make it my own" copies a page to Custom, the last section, where you set
+each color yourself.
 
 ## Credit
 

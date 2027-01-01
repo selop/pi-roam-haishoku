@@ -14,7 +14,7 @@ import {
 	sharedOf,
 	uncovered,
 } from "./flood.ts";
-import { type Home, homesOf, PLACES } from "./theme.ts";
+import { type Home, type Outfit, PLACES } from "./theme.ts";
 
 /** A colour as it lies in the booklet: its corners in the window. */
 export type Chip = readonly Point[];
@@ -103,13 +103,12 @@ function partsOf(homes: readonly Home[], view: Box, most = PLACED): ReadonlyMap<
 	return found;
 }
 
-/** What colour `at` of `colors` dresses of the page in sight: its parts, or the page without all of these. */
+/** What colour `at` of `outfit` dresses of the page in sight: its parts, or the page without all of these. */
 export function areasOf(
-	colors: readonly string[],
+	{ homes }: Outfit,
 	at: number,
 	view: Box,
 ): { readonly areas: readonly Omit<Part, "drops">[]; readonly holes: readonly Omit<Part, "drops">[] } | undefined {
-	const homes = homesOf(colors);
 	const parts = partsOf(homes, view, Number.POSITIVE_INFINITY);
 	const home = homes[at];
 	if (home === undefined) return undefined;
@@ -143,8 +142,7 @@ function shoreOf(box: Box, view: Box): Point {
 }
 
 /** The page as the drops find it, and which lands where. */
-function planOf(colors: readonly string[], chips: readonly Chip[], view: Box) {
-	const homes = homesOf(colors);
+function planOf({ colors, homes }: Outfit, chips: readonly Chip[], view: Box) {
 	const parts = partsOf(homes, view);
 	const page: Drop[] = [];
 	const sidebar = parts.get("sidebar")?.toSorted((a, b) => b.box.h - a.box.h)[0]?.box;
@@ -307,10 +305,10 @@ function penOn(canvas: HTMLCanvasElement, sharp: number): Pen {
 	return pen;
 }
 
-/** Where the drops of `colors` go on the page as it is now, and how to let them: ask before the page is dressed anew. */
-export function flightOf(colors: readonly string[], { chips, ink, drops, onLift }: Throw) {
+/** Where the drops of `outfit` go on the page as it is now, and how to let them: ask before the page is dressed anew. */
+export function flightOf(outfit: Outfit, { chips, ink, drops, onLift }: Throw) {
 	const view: Box = { x: 0, y: 0, w: innerWidth, h: innerHeight };
-	const plan = planOf(colors, chips, view);
+	const plan = planOf(outfit, chips, view);
 	const all = [...plan.page, ...plan.parts.flatMap((part) => part.drops)];
 	const end = Math.max(...all.map(dryAt));
 

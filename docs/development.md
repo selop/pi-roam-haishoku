@@ -15,6 +15,10 @@ Nearly every file says at its top what it does. To start with: `web.tsx` is what
 `book.tsx` the opened booklet, `booklet.ts` the book in three.js, `theme.ts` the style sheet made from a pattern,
 `wearing.ts` how the page puts it on, `flight.ts` the colors flying there.
 
+A person's own patterns are in `own.ts` (the contract), `own.server.ts` (a row each, by person), `mine.ts` (the page's copy
+with unsaved changes on top), `custom.ts` (what a new one starts with) and `editor.tsx` (the fields). `sections.ts` lays
+the book out with them.
+
 What the code can't say:
 
 - three.js comes with every page's first load, as a plugin's page code can't be loaded later.
@@ -22,6 +26,16 @@ What the code can't say:
   pictures. Keep it so.
 
 The picture in the README is a recording of a throwaway Pi with made-up content, 1200 × 750, 25 frames a second.
+
+## Patterns of one's own
+
+- In the book's patterns the colors find their parts by strength (`printed` in `theme.ts`). In one's own each color has
+  the part of its place (`ORDER`), so changing one never makes others swap.
+- A copy of a page remembers which (`like`) and takes from its places what tints the page and colors code: so it looks the
+  same. One of two colors gets a third for the messages; of eight or nine, those without a part are left out.
+- The pattern worn is one number (`Worn`): up to 233 one of the book, else one's own, whose number is the time it was
+  made in ms. A version without own patterns reads such a number as no pattern.
+- Change the limits in `own.ts` with care: a page not yet reloaded checks what it gets by the old ones.
 
 ## The color data
 

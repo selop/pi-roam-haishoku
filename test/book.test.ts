@@ -1,19 +1,24 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { Texture } from "three";
-import { contrast, hex } from "../color.ts";
+import { bookOutfit } from "../custom.ts";
 import { COLORS, PATTERNS } from "../data.ts";
 import { cutTo, polygonOf, uncovered } from "../flood.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
-import { chipAt, chipsOf, hintOf, PAGE, spotOf } from "../pages.ts";
+import { chipAt, chipsOf, hintOf, PAGE, type Spot, spotOf } from "../pages.ts";
 import { Print } from "../paper.ts";
 import { drawPreview } from "../preview.ts";
 import { PLACED } from "../scene/places.ts";
 import PLAIN from "../scene/plain.ts";
 import ULTIMATE from "../scene/ultimate.ts";
-import { SCENES, sceneOf } from "../scenes.ts";
-import { OPENINGS, openingOf, SECTIONS, sectionAt } from "../sections.ts";
-import { homesOf, lookOf, type Scheme } from "../theme.ts";
+import { SCENES } from "../scenes.ts";
+import { EMPTY, isPrinted, Layout, SECTIONS } from "../sections.ts";
+import { lookOf } from "../theme.ts";
+import { faintIn } from "./reads.ts";
+
+/** The book without any pattern of one's own. */
+const BOOK = new Layout([]);
+const PAGES = PATTERNS.map((_, at) => BOOK.pageOf(at + 1)!);
 
 const hexes = (pattern: number) => PATTERNS[pattern - 1]!.map((color) => COLORS[color]![0]);
 
@@ -32,7 +37,7 @@ it("has the patterns the publisher's pictures of the book show", () => {
 });
 
 it("shows every pattern once, the months in order and each time of day together", () => {
-	const shown = OPENINGS.flatMap((opening) => (opening.kind === "patterns" ? opening.patterns : []));
+	const shown = BOOK.openings.flatMap((_, at) => BOOK.pagesOf(at).map(({ pattern }) => pattern)).filter(isPrinted);
 	assert.deepEqual(
 		shown.toSorted((one, other) => one - other),
 		PATTERNS.map((_, at) => at + 1),
@@ -42,18 +47,18 @@ it("shows every pattern once, the months in order and each time of day together"
 		Array.from({ length: 72 }, (_, at) => at + 1),
 	);
 	for (const [at, { key, patterns }] of SECTIONS.entries()) {
-		const openings = patterns.map(openingOf);
-		for (const opening of openings) assert.equal(sectionAt(opening), at, key);
+		const openings = patterns.map((pattern) => BOOK.openingOf(pattern));
+		for (const opening of openings) assert.equal(BOOK.sectionAt(opening), at, key);
 		assert.equal(Math.max(...openings) - openings[0]! + 1, Math.ceil(patterns.length / 2), `${key}: one single page`);
 	}
-	assert.equal(openingOf(0), 1, "nothing worn: January");
-	assert.equal(openingOf(999), 1, "a pattern the book doesn't have");
+	assert.equal(BOOK.openingOf(0), 1, "nothing worn: January");
+	assert.equal(BOOK.openingOf(999), 1, "a pattern the book doesn't have");
 });
 
 it("has every pattern on one page, where a press wears it", () => {
-	const spots = OPENINGS.flatMap((_, at) => [spotOf(at, "left"), spotOf(at, "right")]).filter(
-		(spot) => spot !== undefined,
-	);
+	const spots = BOOK.openings
+		.flatMap((_, at) => [spotOf(BOOK, at, "left"), spotOf(BOOK, at, "right")])
+		.filter((spot) => spot !== undefined && isPrinted(spot.pattern)) as Spot[];
 	assert.deepEqual(
 		spots.map(({ pattern }) => pattern).toSorted((one, other) => one - other),
 		PATTERNS.map((_, at) => at + 1),
@@ -78,7 +83,7 @@ it("draws a preview in colours the theme has, for every pattern", () => {
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
 		for (const scheme of ["light", "dark"] as const)
 			for (const look of ["plain", "ultimate"] as const)
-				drawPreview(pen, sceneOf(pattern, hexes(pattern).length), look, hexes(pattern), scheme, 0, 0, 88);
+				drawPreview(pen, PAGES[pattern - 1]!.scene, look, bookOutfit(pattern)!, scheme, 0, 0, 88);
 	assert.deepEqual(
 		[...used].filter((color) => !/^#[0-9a-f]{6}$/.test(String(color))),
 		[],
@@ -86,7 +91,7 @@ it("draws a preview in colours the theme has, for every pattern", () => {
 });
 
 it("shows richer pages for more colours, and never the same one twice in an opening", () => {
-	const scenes = PATTERNS.map((colors, at) => sceneOf(at + 1, colors.length));
+	const scenes = PAGES.map(({ scene }) => scene);
 	assert.deepEqual(
 		[2, 3, 4, 5, 6, 7].map((count) => new Set(scenes.filter((_, at) => PATTERNS[at]!.length === count))),
 		[
@@ -98,11 +103,10 @@ it("shows richer pages for more colours, and never the same one twice in an open
 			["studio", "wall"],
 		].map((names) => new Set(names)),
 	);
-	for (const opening of OPENINGS)
-		if (opening.kind === "patterns") {
-			const shown = opening.patterns.map((pattern) => scenes[pattern - 1]);
-			assert.equal(new Set(shown).size, shown.length, String(opening.patterns));
-		}
+	for (const at of BOOK.openings.keys()) {
+		const shown = BOOK.pagesOf(at).map(({ scene }) => scene);
+		assert.equal(new Set(shown).size, shown.length, `opening ${at}`);
+	}
 });
 
 it("shows scenes that lead nowhere and have the parts a pattern dresses", () => {
@@ -121,77 +125,16 @@ it("shows scenes that lead nowhere and have the parts a pattern dresses", () => 
 });
 
 it("reads in every pattern, light and dark, on every part of the page", () => {
-	const words = [
-		"--semantic-color-text-primary",
-		"--semantic-color-text-secondary",
-		"--semantic-color-text-link",
-		"--semantic-color-icon-primary",
-		"--semantic-color-icon-secondary",
-		"--semantic-color-text-negative",
-		"--semantic-color-text-positive",
-		"--semantic-color-text-warning",
-		"--semantic-color-text-code-keyword",
-		"--semantic-color-text-code-string",
-		"--semantic-color-text-code-function",
-		"--semantic-color-text-code-type",
-		"--semantic-color-text-code-number",
-		"--u-amber",
-		"--u-news",
-	];
-	const grounds = [
-		"--semantic-color-background-canvas",
-		"--semantic-color-background-surface",
-		"--semantic-color-background-fill-secondary",
-		"--semantic-color-background-fill-secondary-hover",
-	];
-	const fills = [
-		"primary",
-		"primary-hover",
-		"primary-active",
-		"primary-negative",
-		"primary-positive",
-		"primary-neutral",
-		"selected",
-	];
 	const poor: string[] = [];
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
-		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
-			const { page, sidebar, parts } = lookOf(hexes(pattern), scheme);
-			assert.equal(parts.length, Math.min(5, hexes(pattern).length - 2), "a part for each colour more");
-			for (const [place, values] of [
-				["page", page] as const,
-				["sidebar", sidebar.values] as const,
-				...parts.map(([part, { values }]) => [part, values] as const),
-			]) {
-				const check = (word: string, ground: string) => {
-					const reads = contrast(values[word]!, values[ground]!);
-					if (!(reads >= 4.5))
-						poor.push(`${pattern} ${scheme} ${place}: ${word} on ${ground} ${reads.toFixed(2)}`);
-				};
-				for (const word of words) for (const ground of grounds) check(word, ground);
-				for (const fill of fills)
-					check("--semantic-color-text-on-primary-fill", `--semantic-color-background-fill-${fill}`);
-			}
-		}
-	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
-});
-
-it("reads in every hue a project of Ultimate's can have", () => {
-	const poor: string[] = [];
-	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
-		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
-			const { values, projects } = lookOf(hexes(pattern), scheme).sidebar;
-			for (const [which, { name, tile }] of Object.entries(projects))
-				for (let h = 0; h < 360; h += 10) {
-					const check = (what: string, color: string, ground: string) => {
-						const reads = contrast(color, values[ground]!);
-						if (!(reads >= 4.5))
-							poor.push(`${pattern} ${scheme} ${which} ${what} hue ${h} on ${ground} ${reads}`);
-					};
-					check("name", hex({ ...name, h }), "--u-sidebar");
-					check("name", hex({ ...name, h }), "--u-accent");
-					check("tile", hex({ ...tile, h }), "--u-sidebar");
-				}
+		for (const scheme of ["light", "dark"] as const) {
+			const outfit = bookOutfit(pattern)!;
+			poor.push(...faintIn(outfit, scheme));
+			assert.equal(
+				lookOf(outfit, scheme).parts.length,
+				Math.min(5, outfit.colors.length - 2),
+				"a part for each colour more",
+			);
 		}
 	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
 });
@@ -212,21 +155,21 @@ it("turns a leaf from its stack over to the other one, without stretching it", (
 
 it("sends each colour to a part of its own, and the strongest over the page", () => {
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++) {
-		const homes = homesOf(hexes(pattern));
+		const homes = bookOutfit(pattern)!.homes;
 		assert.equal(homes.length, hexes(pattern).length);
 		// One pattern has a colour more than there are parts: it goes over the page, too.
 		assert.equal(new Set(homes).size, Math.min(7, homes.length), `${pattern}: ${homes}`);
 		assert.ok(homes.includes("page") && homes.includes("sidebar"), String(pattern));
-		const dressed = lookOf(hexes(pattern), "light").parts.map(([part]) => part);
+		const dressed = lookOf(bookOutfit(pattern)!, "light").parts.map(([part]) => part);
 		assert.deepEqual(new Set(homes), new Set(["page", "sidebar", ...dressed]), String(pattern));
 	}
 });
 
 it("prints each colour on its page as a chip that is pressed with it", () => {
-	for (const [at] of OPENINGS.entries())
+	for (const [at] of BOOK.openings.entries())
 		for (const side of ["left", "right"] as const) {
-			const spot = spotOf(at, side);
-			if (spot === undefined) continue;
+			const spot = spotOf(BOOK, at, side);
+			if (spot?.outfit === undefined) continue;
 			const chips = chipsOf(spot);
 			assert.equal(chips.length, hexes(spot.pattern).length);
 			for (const [index, { x, y, w, h }] of chips.entries()) {
@@ -283,10 +226,10 @@ it("knows on every preview what each colour dresses", () => {
 		["ultimate", ULTIMATE],
 	] as const) {
 		assert.deepEqual(Object.keys(PLACED[look]), Object.keys(scenes.pages));
-		for (const [at] of OPENINGS.entries())
+		for (const [at] of BOOK.openings.entries())
 			for (const side of ["left", "right"] as const) {
-				const spot = spotOf(at, side);
-				if (spot === undefined) continue;
+				const spot = spotOf(BOOK, at, side);
+				if (spot?.outfit === undefined) continue;
 				for (const [index, chip] of chipsOf(spot).entries()) {
 					const name: string = `${look} ${spot.pattern}, colour ${index}`;
 					assert.equal(chipAt(spot, chip.x + chip.w / 2, chip.y + chip.h / 2), index, name);
@@ -326,4 +269,49 @@ it("keeps a page's old print until the new one has come up, and no longer", () =
 	print.move(16, false);
 	print.dispose();
 	assert.deepEqual(gone.toSorted(), ["picture", "sealed", "shapes"]);
+});
+
+it("stays open on a pattern of one's own when an earlier one goes", () => {
+	const own = ["A", "B", "C"].map((_, at) => ({
+		pattern: 1_800_000_000_000 + at,
+		colors: ["#000000", "#808080", "#ffffff"],
+		like: 0,
+	}));
+	const before = new Layout(own);
+	const after = new Layout(own.slice(1));
+	assert.equal(after.last, before.last);
+	const open = before.openingOf(own[2]!.pattern);
+	assert.equal(after.openingAfter(before, open), after.openingOf(own[2]!.pattern));
+	assert.notEqual(after.openingAfter(before, open), open);
+});
+
+it("has one's own patterns behind the others, and always an empty page for one more", () => {
+	const own = (count: number) =>
+		new Layout(
+			Array.from({ length: count }, (_, at) => ({
+				pattern: 1_800_000_000_000 + at,
+				colors: ["#000000", "#000000", "#000000"],
+				like: 0,
+			})),
+		);
+	for (let count = 0; count < 6; count++) {
+		const book = own(count);
+		const custom = book.sections.length - 1;
+		const first = book.openingOf(count === 0 ? EMPTY : 1_800_000_000_000);
+		assert.equal(first, BOOK.openingOf(EMPTY), "nothing before them moves");
+		const pages = book.openings.flatMap((_, at) => (book.sectionAt(at) === custom ? book.pagesOf(at) : []));
+		assert.deepEqual(
+			pages.map(({ label }) => label),
+			[..."ABCDEF".slice(0, count), ""],
+		);
+		assert.equal(pages.at(-1)!.pattern, EMPTY);
+		assert.equal(book.openings.at(-1)!.kind, "end");
+		// One comes, or goes: the book stays where it is open.
+		for (const after of [own(count + 1), own(Math.max(0, count - 1))]) {
+			assert.equal(after.openingAfter(book, 7), 7);
+			assert.equal(after.openingAfter(book, book.last), after.last);
+			const there = after.openingAfter(book, book.last - 1);
+			assert.ok(after.sectionAt(there) === custom && after.pagesOf(there).length > 0);
+		}
+	}
 });

@@ -18,10 +18,8 @@ type Roles = {
 	/** The page's tint: the palest in light, the deepest in dark. */
 	readonly paper: Lch;
 	readonly ink: Lch;
-	/** All that have a hue, the strongest first: code. */
+	/** What code is written in. */
 	readonly hues: readonly Lch[];
-	/** Where each of the pattern's colours belongs, in its order. */
-	readonly homes: readonly Home[];
 	/** What neither the buttons nor the sidebar took: the grounds of further parts of the page. */
 	readonly parts: Readonly<Partial<Record<Part, Lch>>>;
 };
@@ -52,11 +50,24 @@ const BESIDE = `:is(${SIDEBAR},[data-ultimate-bar])`;
 /** Where each is on the page. */
 export const PLACES: Readonly<Record<Exclude<Home, "page">, string>> = { sidebar: BESIDE, ...PARTS };
 
+/**
+ * A pattern as it is worn: its colours, in its order, and what each of them does. The rest are places in `colors`: what
+ * tints a light page and a dark one, and what code is written in.
+ */
+export type Outfit = {
+	readonly colors: readonly string[];
+	readonly homes: readonly Home[];
+	readonly paper: number;
+	readonly ink: number;
+	readonly hues: readonly number[];
+};
+
 /** Below this chroma a colour is a grey, a white or a black. */
 const GREY = 0.03;
 
-function rolesOf(colors: readonly string[]): Roles {
-	const all = colors.map((color) => ({ color, ...lch(color) }));
+/** A pattern of the book: its colours take their parts by strength. */
+export function printed(colors: readonly string[]): Outfit {
+	const all = colors.map((color) => lch(color));
 	const byLight = all.toSorted((a, b) => b.l - a.l);
 	const byChroma = all.toSorted((a, b) => b.c - a.c);
 	const lead = byChroma[0]!;
@@ -67,19 +78,65 @@ function rolesOf(colors: readonly string[]): Roles {
 	const parts = partsOf(byChroma.filter((color) => color !== lead && color !== second));
 	const partOf = (color: Lch) => (Object.keys(parts) as Part[]).find((part) => parts[part] === color);
 	return {
-		lead,
-		leadHex: lead.color,
-		second,
-		paper: tinted(byLight),
-		ink: tinted(byLight.toReversed()),
-		hues: hues.length > 0 ? hues : [lead],
+		colors,
 		homes: all.map((color) => (color === lead ? "page" : color === second ? "sidebar" : (partOf(color) ?? "page"))),
-		parts,
+		paper: all.indexOf(tinted(byLight)),
+		ink: all.indexOf(tinted(byLight.toReversed())),
+		hues: (hues.length > 0 ? hues : [lead]).map((color) => all.indexOf(color)),
 	};
 }
 
-/** What each of `colors` dresses, in their order. */
-export const homesOf = (colors: readonly string[]): readonly Home[] => rolesOf(colors).homes;
+/** What the colours of a person's own pattern dress, in their order, whatever they are. */
+export const ORDER = ["page", "sidebar", "messages", "beside", "terminals", "files", "write"] as const satisfies Home[];
+
+/** Which colour is the buttons': a pattern of the book with more colours than there are parts has weak ones left over for the page. */
+const leadOf = ({ colors, homes }: Pick<Outfit, "colors" | "homes">): number =>
+	homes.reduce(
+		(best, home, at) => (home === "page" && lch(colors[at]!).c > lch(colors[best]!).c ? at : best),
+		homes.indexOf("page"),
+	);
+
+/** Where each colour of `outfit` goes in a person's own pattern: places in its colours, by `ORDER`. */
+export const ordered = (outfit: Outfit): readonly number[] =>
+	ORDER.map((home) => (home === "page" ? leadOf(outfit) : outfit.homes.indexOf(home))).filter((at) => at >= 0);
+
+/**
+ * A person's own pattern: each colour has its part by its place alone, so that changing one never moves another. One made
+ * from a page of the book (`like`) keeps the places that tint that page, and so looks like it.
+ */
+export function own(colors: readonly string[], like?: Outfit): Outfit {
+	const places = like === undefined ? [] : ordered(like);
+	const tint = (at: number | undefined) => {
+		const place = at === undefined ? -1 : places.indexOf(at);
+		return place < 0 || place >= colors.length ? 0 : place;
+	};
+	const copied = (like?.hues ?? []).map((at) => places.indexOf(at)).filter((at) => at >= 0 && at < colors.length);
+	// What was added to the copy since; a page of two colours got its third as it was copied.
+	const added = colors.map((_, at) => at).slice(like === undefined ? 0 : Math.max(3, places.length));
+	const hues = [...copied, ...added];
+	return {
+		colors,
+		homes: colors.map((_, at) => ORDER[at] ?? "page"),
+		paper: tint(like?.paper),
+		ink: tint(like?.ink),
+		hues: hues.length > 0 ? hues : [0],
+	};
+}
+
+function rolesOf({ colors, homes, paper, ink, hues }: Outfit): Roles {
+	const all = colors.map((color) => lch(color));
+	const lead = leadOf({ colors, homes });
+	const of = (home: Home) => all[homes.indexOf(home)];
+	return {
+		lead: all[lead]!,
+		leadHex: colors[lead]!,
+		second: of("sidebar") ?? all[lead]!,
+		paper: all[paper]!,
+		ink: all[ink]!,
+		hues: hues.map((at) => all[at]!),
+		parts: Object.fromEntries((Object.keys(PARTS) as Part[]).map((part) => [part, of(part)])),
+	};
+}
 
 /** Who gets which of `rest`, the strongest first: what is read long is pale, the terminal deep, what is small strong. */
 function partsOf(rest: readonly Lch[]): Roles["parts"] {
@@ -302,9 +359,19 @@ function dressed(color: Lch, scheme: Scheme, roles: Roles): Dressed & { readonly
 	return { ground, scheme: own, values: valuesOn(ground, own, roles) };
 }
 
-/** How the page looks in `scheme` with `colors`, a pattern's as printed. */
-export function lookOf(colors: readonly string[], scheme: Scheme): Look {
-	const roles = rolesOf(colors);
+/** The looks of the outfits about: each takes a few ms to work out, and is asked for by page, field and style sheet. */
+const looks = new WeakMap<Outfit, Partial<Record<Scheme, Look>>>();
+
+/** How the page looks in `scheme`, wearing `outfit`. */
+export function lookOf(outfit: Outfit, scheme: Scheme): Look {
+	const known = looks.get(outfit);
+	const look = known?.[scheme] ?? made(outfit, scheme);
+	looks.set(outfit, { ...known, [scheme]: look });
+	return look;
+}
+
+function made(outfit: Outfit, scheme: Scheme): Look {
+	const roles = rolesOf(outfit);
 	const { paper, second, ink } = roles;
 	const page =
 		scheme === "light"
@@ -355,12 +422,26 @@ function projectsIn(place: string, { open, other }: Look["sidebar"]["projects"])
 	);
 }
 
-/** The style sheet that dresses the page in `colors`: light and dark, by the person's theme, else the device's. */
-export function styleOf(colors: readonly string[]): string {
+/** What the page has of each colour of `outfit`, in its order: as picked, or brought to where words read on it. */
+export function groundsOf(outfit: Outfit, scheme: Scheme): readonly string[] {
+	const { page, sidebar, parts } = lookOf(outfit, scheme);
+	const dressed = new Map<Home, Values>([
+		["sidebar", sidebar.values],
+		...parts.map(([part, { values }]) => [part, values] as const),
+	]);
+	return outfit.homes.map(
+		(home) =>
+			dressed.get(home)?.["--semantic-color-background-canvas"] ?? page["--semantic-color-background-fill-primary"]!,
+	);
+}
+
+/** The style sheet that dresses the page in `outfit`: light and dark, by the person's theme, else the device's. */
+export function styleOf(outfit: Outfit): string {
+	const { colors } = outfit;
 	const share = 100 / colors.length;
 	const bands = colors.map((color, at) => `${color} ${at * share}% ${(at + 1) * share}%`).join(",");
 	const rules = (scheme: Scheme, root: string): string => {
-		const { page, sidebar, parts } = lookOf(colors, scheme);
+		const { page, sidebar, parts } = lookOf(outfit, scheme);
 		const own = (selector: string, { scheme: said, values }: Dressed, more = "") =>
 			block(`${root} ${selector}`, values, `color-scheme:${said};color:var(--semantic-color-text-primary);${more}`);
 		return (

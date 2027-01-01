@@ -40,6 +40,15 @@ export class Print {
 		this.came = 0;
 	}
 
+	/** Shows `texture` at once in place of what is there. */
+	change(look: string, texture: THREE.Texture) {
+		this.dispose();
+		this.before = undefined;
+		this.came = 1;
+		this.look = look;
+		this.texture = texture;
+	}
+
 	/** Moves it on by `step` ms; answers whether it still comes up. */
 	move(step: number, still: boolean): boolean {
 		if (this.before === undefined) return false;
