@@ -28,6 +28,14 @@ import { type Ask, frame, lookHere, partsOf, pictureOf } from "./picture.ts";
 import { sceneOf } from "./scenes.ts";
 import { OPENINGS } from "./sections.ts";
 
+/** Where the open book's right page has its outer edge on the canvas, in pixels, however its leaves lie. */
+export type Edge = {
+	readonly top: Point;
+	readonly bottom: Point;
+	/** The highest the page's top gets. */
+	readonly head: number;
+};
+
 /** A colour of a pattern in the open book, and where it lies in the window. */
 export type Pointed = { readonly pattern: number; readonly at: number; readonly from: Point };
 
@@ -40,6 +48,8 @@ export type BookletEvents = {
 	readonly onOpening: (opening: number) => void;
 	/** A pattern was pressed, whose colours lie here in the window. */
 	readonly onPattern: (pattern: number, chips: readonly Chip[]) => void;
+	/** The canvas has a new size, and the open book lies here on it. */
+	readonly onFit: (edge: Edge) => void;
 };
 
 /** A leaf in the air: from one opening to a later or an earlier one (a riffle's leaf stands for several). */
@@ -719,6 +729,7 @@ export class Booklet {
 		if (width === 0 || height === 0) return;
 		this.#renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 		this.#renderer.setSize(width, height, false);
+		this.#camera.clearViewOffset();
 		this.#camera.aspect = width / height;
 		// Far enough that the open book fits both ways, with room for a leaf that stands up.
 		const half = Math.tan((this.#camera.fov * Math.PI) / 360);
@@ -727,7 +738,19 @@ export class Booklet {
 		this.#camera.lookAt(0, -0.1, 0.6);
 		this.#camera.updateMatrixWorld();
 		this.#camera.updateProjectionMatrix();
+		// The right stack grows and shrinks as pages turn: its edge is taken where it is half as thick as it gets.
+		this.#events.onFit({
+			top: this.#seen(LEAF.width, LEAF.height / 2, THICK / 2),
+			bottom: this.#seen(LEAF.width, -LEAF.height / 2, THICK / 2),
+			head: this.#seen(LEAF.width, LEAF.height / 2, THICK).y,
+		});
 		this.#wake();
+	}
+
+	/** Where the camera shows a point, in pixels of the canvas. */
+	#seen(x: number, y: number, z: number): Point {
+		const at = new THREE.Vector3(x, y, z).project(this.#camera);
+		return { x: ((at.x + 1) / 2) * this.#canvas.clientWidth, y: ((1 - at.y) / 2) * this.#canvas.clientHeight };
 	}
 
 	#wake() {
@@ -804,10 +827,7 @@ export class Booklet {
 		const camera = this.#camera;
 		camera.clearViewOffset();
 		// In pixels: what is `y` up from the middle of the closed book, `z` above the table.
-		const seen = (y: number, z: number) => {
-			const { x, y: up } = new THREE.Vector3(0, y, z).project(camera);
-			return { x: ((x + 1) / 2) * width, y: ((1 - up) / 2) * height };
-		};
+		const seen = (y: number, z: number) => this.#seen(0, y, z);
 		const lies = seen(0, THICK / 2);
 		const now = seen(0, THICK / 2 + this.#book.position.z);
 		const small = SMALL / (seen(-LEAF.height / 2, THICK).y - seen(LEAF.height / 2, THICK).y);

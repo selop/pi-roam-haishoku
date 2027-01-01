@@ -13,6 +13,8 @@
 - Pages of up to four parts in the booklet, the richer the more colours a pattern has.
 - A pattern dresses more of the page the more colours it has: messages, changes, terminals, files, the message box.
 - The booklet grows out of the swatch, or whatever opened it, and glides to its place while its cover opens.
+- Take it off and × float beside the open book, just off its upper right corner; on a phone just above it.
+  They are round now, and the first shows the colors it takes off.
 - The pattern shows whole down the sidebar's edge, also beside projects and in a phone's drawer.
 - In Ultimate's list of projects the count badges wear the pattern, and names and initials read in every one.
 - On a phone the booklet's swatch, behind your initial in Ultimate's title bar, says what it is.
