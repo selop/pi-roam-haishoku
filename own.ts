@@ -14,7 +14,7 @@ export const LIMIT = 20;
 const Colors = arr(str({ pattern: "^#[0-9a-f]{6}$" }), { min: FEWEST, max: MOST });
 
 export const OwnPattern = obj({
-	/** Its number, never given twice: when it was made, in ms, so far above every number of the book (`Worn` has either). */
+	/** Its number: when it was made, in ms, so far above every number of the book (`Worn` has either). */
 	pattern: int(),
 	colors: Colors,
 	/** The pattern of the book it began as, whose page it goes on looking like; 0 is none. */

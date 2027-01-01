@@ -89,9 +89,16 @@ export function printed(colors: readonly string[]): Outfit {
 /** What the colours of a person's own pattern dress, in their order, whatever they are. */
 export const ORDER = ["page", "sidebar", "messages", "beside", "terminals", "files", "write"] as const satisfies Home[];
 
+/** Which colour is the buttons': a pattern of the book with more colours than there are parts has weak ones left over for the page. */
+const leadOf = ({ colors, homes }: Pick<Outfit, "colors" | "homes">): number =>
+	homes.reduce(
+		(best, home, at) => (home === "page" && lch(colors[at]!).c > lch(colors[best]!).c ? at : best),
+		homes.indexOf("page"),
+	);
+
 /** Where each colour of `outfit` goes in a person's own pattern: places in its colours, by `ORDER`. */
-export const ordered = ({ homes }: Outfit): readonly number[] =>
-	ORDER.map((home) => homes.indexOf(home)).filter((at) => at >= 0);
+export const ordered = (outfit: Outfit): readonly number[] =>
+	ORDER.map((home) => (home === "page" ? leadOf(outfit) : outfit.homes.indexOf(home))).filter((at) => at >= 0);
 
 /**
  * A person's own pattern: each colour has its part by its place alone, so that changing one never moves another. One made
@@ -118,11 +125,7 @@ export function own(colors: readonly string[], like?: Outfit): Outfit {
 
 function rolesOf({ colors, homes, paper, ink, hues }: Outfit): Roles {
 	const all = colors.map((color) => lch(color));
-	// A book's pattern of more colours than there are parts has the weakest ones left over for the page.
-	const lead = homes.reduce(
-		(best, home, at) => (home === "page" && all[at]!.c > all[best]!.c ? at : best),
-		homes.indexOf("page"),
-	);
+	const lead = leadOf({ colors, homes });
 	const of = (home: Home) => all[homes.indexOf(home)];
 	return {
 		lead: all[lead]!,

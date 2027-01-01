@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { type Ctx, BACKGROUND_CONTEXT as context, type PiRoamPrincipal, until } from "@earendil-works/pi-roam/v1";
-import { Things } from "@earendil-works/pi-roam/v1/server";
-import { person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import { AllPeople, BACKGROUND_CONTEXT as context, type PiRoamPrincipal, until } from "@earendil-works/pi-roam/v1";
+import { owner, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { OwnStore } from "../own.server.ts";
 import { LIMIT, type OwnPattern, OwnPatterns } from "../own.ts";
 import { colorsPlugin } from "../plugin.ts";
@@ -76,11 +75,9 @@ it("refuses what is no pattern, and one more than there is room for", async () =
 it("lets go of the patterns of a person who is gone", async () => {
 	const [kim, sam] = [await pageOf("Kim"), await pageOf("Sam")];
 	for (const page of [kim, sam]) await page.run((mine, ctx) => mine.make({ colors: COLORS, like: 0 }, ctx));
-	await server.host.root(
-		async (ctx) => (await ctx.get(Things, {})).removePerson({ person: kim.who.person }, ctx),
-		context,
-	);
-	// What hers are is only the server's to say now.
+	const own = await server.client(await owner(server, context), context);
+	await own.root(async (ctx) => (await ctx.get(AllPeople, {})).removePerson({ person: kim.who.person }, ctx), context);
+	// Kim has no page any more that could say.
 	const left = (who: typeof kim) =>
 		server.host.root(
 			async (ctx) =>

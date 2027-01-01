@@ -76,10 +76,13 @@ it("copies a page of the book so that it looks the same", () => {
 		const copy = copyOf(number);
 		const mine = ownOutfit(copy);
 		assert.equal(copy.colors.length, Math.min(MOST, Math.max(FEWEST, length)), String(number));
-		if (length > MOST) continue;
 		for (const scheme of ["light", "dark"] as const) {
 			const [one, other] = [lookOf(book, scheme), lookOf(mine, scheme)];
-			assert.deepEqual(other.page, one.page, String(number));
+			// One of more colours than parts leaves some out, which may have tinted the page or written its code.
+			if (length > MOST)
+				assert.equal(groundsOf(mine, scheme)[0], one.page["--semantic-color-background-fill-primary"]);
+			else assert.deepEqual(other.page, one.page, String(number));
+			if (length > MOST) continue;
 			assert.deepEqual(other.sidebar, one.sidebar, String(number));
 			if (length >= FEWEST) assert.deepEqual(other.parts, one.parts, String(number));
 			else {
