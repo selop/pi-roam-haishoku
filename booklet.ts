@@ -156,9 +156,9 @@ class Stack {
 	readonly #edges: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
 	readonly #side: Side;
 
-	constructor(side: Side, edge: THREE.Texture, still: boolean) {
+	constructor(side: Side, edge: THREE.Texture) {
 		this.#side = side;
-		this.top = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, COLUMNS, 1), new Paper(still));
+		this.top = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, COLUMNS, 1), new Paper());
 		this.top.receiveShadow = true;
 		const geometry = new THREE.BufferGeometry();
 		const points = (COLUMNS + 1) * 4 + 4;
@@ -466,8 +466,8 @@ export class Booklet {
 		table.receiveShadow = true;
 		this.#scene.add(table, this.#book);
 
-		this.#left = new Stack("left", this.#edges[0], still);
-		this.#right = new Stack("right", this.#edges[1], still);
+		this.#left = new Stack("left", this.#edges[0]);
+		this.#right = new Stack("right", this.#edges[1]);
 		this.#front = new Leaf(
 			new THREE.MeshLambertMaterial({ map: this.#coverTexture() }),
 			new THREE.MeshLambertMaterial({ color: BOARD, side: THREE.BackSide }),
@@ -735,7 +735,7 @@ export class Booklet {
 		const shown = this.#shown();
 		for (const [print, look, texture] of fresh)
 			if (this.#over || !shown.has(print)) texture.dispose();
-			else print.renew(look, texture);
+			else print.renew(look, texture, this.#still || !print.look.startsWith(this.#dress.scheme));
 		if (fresh.length === 0) return false;
 		if (!this.#over) this.#wake();
 		return true;
@@ -760,7 +760,7 @@ export class Booklet {
 
 	/** Takes a leaf up between two openings, printed at `scale`, or later. */
 	#lift(from: number, to: number, scale: number | undefined): Turn {
-		const leaf = new Leaf(new Paper(this.#still), new Paper(this.#still, THREE.BackSide));
+		const leaf = new Leaf(new Paper(), new Paper({ side: THREE.BackSide }));
 		const turn: Turn = { from, to, leaf, at: to > from ? 0 : 1, fall: undefined };
 		if (scale !== undefined) this.#paint(turn, scale);
 		this.#turns.push(turn);

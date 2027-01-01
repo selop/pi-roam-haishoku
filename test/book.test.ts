@@ -312,7 +312,7 @@ it("keeps a page's old print until the new one has come up, and no longer", () =
 	};
 	const print = new Print(1, "left", 11, "shapes", texture("shapes"));
 	assert.equal(print.move(16, false), false, "a first print is there at once");
-	print.renew("picture", texture("picture"));
+	print.renew("picture", texture("picture"), false);
 	assert.equal(print.came, 0);
 	let frames = 0;
 	for (let before = 0; print.move(16, false); before = print.came, frames++) {
@@ -322,7 +322,7 @@ it("keeps a page's old print until the new one has come up, and no longer", () =
 	assert.ok(frames * 16 >= 250 && frames * 16 <= 450, `${frames} frames`);
 	assert.deepEqual([gone, print.came, print.before], [["shapes"], 1, undefined]);
 	// Closed midway, both are let go of.
-	print.renew("sealed", texture("sealed"));
+	print.renew("sealed", texture("sealed"), false);
 	print.move(16, false);
 	print.dispose();
 	assert.deepEqual(gone.toSorted(), ["picture", "sealed", "shapes"]);

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { Side } from "./pages.ts";
 
-/** How long a print takes to come up, in ms; with less motion asked for it only fades, all of it at once. */
+/** How long a print takes to come up, in ms; with less motion asked for it is quicker. */
 const COMES = 420;
 const FADES = 160;
 
@@ -20,6 +20,8 @@ export class Print {
 	/** The print before, until this one has come up, and how far it has. */
 	before: THREE.Texture | undefined;
 	came = 1;
+	/** Whether it comes up everywhere at once: patches would show on a ground that changes. */
+	evenly = false;
 
 	constructor(opening: number, side: Side, scale: number, look: string, texture: THREE.Texture) {
 		this.opening = opening;
@@ -30,7 +32,8 @@ export class Print {
 	}
 
 	/** Has `texture` come up in place of what is there. */
-	renew(look: string, texture: THREE.Texture) {
+	renew(look: string, texture: THREE.Texture, evenly: boolean) {
+		this.evenly = evenly;
 		this.before = this.texture;
 		this.look = look;
 		this.texture = texture;
@@ -90,11 +93,6 @@ export class Paper extends THREE.MeshLambertMaterial {
 		uneven: { value: 0 },
 	};
 
-	constructor(still: boolean, side: THREE.Side = THREE.FrontSide) {
-		super({ side });
-		this.#ink.uneven.value = still ? 0 : 0.7;
-	}
-
 	get print(): Print | undefined {
 		return this.#print;
 	}
@@ -118,5 +116,6 @@ export class Paper extends THREE.MeshLambertMaterial {
 		this.map = this.#print.texture;
 		this.#ink.before.value = this.#print.before ?? this.#print.texture;
 		this.#ink.came.value = this.#print.came;
+		this.#ink.uneven.value = this.#print.evenly ? 0 : 0.7;
 	}
 }

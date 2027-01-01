@@ -86,7 +86,8 @@ two openings the way you leaf and the one behind are made ahead. Until one is th
 `preview.ts` draws plain shapes, where `scene/places.ts` has the parts of the picture.
 
 A page in sight never changes at once: whatever is printed on it anew, its picture, the seal or the other scheme, is made
-whole beside the old print and comes up through it like ink, both pages together, in a third of a second. The graphics
+whole beside the old print and comes up through it like ink, both pages together, in less than half a second;
+between light and dark, and with less motion, evenly. The graphics
 card mixes the two. No picture is made meanwhile, as that would hold it up.
 
 three.js comes with every page's first load, as a plugin's page code can't be loaded later.
