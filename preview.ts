@@ -1,62 +1,60 @@
 // A page of the booklet before its picture (picture.ts) is there, and on a leaf that only flies past: the same scene as
-// plain shapes. Every colour is the one `lookOf` gives the page in that pattern, on the part that has it there.
+// plain shapes. They lie where the picture has them, so that nothing moves as it comes up in their place. Every colour is
+// the one `lookOf` gives the page in that pattern, on the part that has it there.
 
+import { PLACED } from "./scene/places.ts";
 import { SCENES, type SceneName, TALL } from "./scenes.ts";
-import { lookOf, type Part, type Scheme } from "./theme.ts";
+import { lookOf, type Scheme } from "./theme.ts";
 
 type Pen = CanvasRenderingContext2D;
 
-/** A part of the room beside the sidebar, in shares of it: a chat, or what is open there. */
-type Pane = readonly [part: Part | "chat", x: number, y: number, w: number, h: number];
-
-const PANES: Readonly<Record<SceneName, readonly Pane[]>> = {
-	start: [],
-	chat: [["chat", 0, 0, 1, 1]],
-	beside: [
-		["chat", 0, 0, 0.42, 1],
-		["beside", 0.42, 0, 0.58, 1],
-	],
-	below: [
-		["chat", 0, 0, 1, 0.5],
-		["beside", 0, 0.5, 1, 0.5],
-	],
-	bench: [
-		["chat", 0, 0, 0.42, 0.66],
-		["beside", 0.42, 0, 0.58, 1],
-		["terminals", 0, 0.66, 0.42, 0.34],
-	],
-	stack: [
-		["chat", 0, 0, 0.42, 1],
-		["beside", 0.42, 0, 0.58, 0.6],
-		["terminals", 0.42, 0.6, 0.58, 0.4],
-	],
-	studio: [
-		["chat", 0, 0, 0.42, 0.72],
-		["terminals", 0, 0.72, 0.42, 0.28],
-		["beside", 0.42, 0, 0.58, 0.45],
-		["files", 0.42, 0.45, 0.58, 0.55],
-	],
-	wall: [
-		["chat", 0, 0, 0.42, 0.66],
-		["files", 0.42, 0, 0.58, 0.36],
-		["terminals", 0.42, 0.36, 0.58, 0.3],
-		["beside", 0, 0.66, 1, 0.34],
-	],
-};
-
-const SIDEBAR = 224;
-/** The height of the tabs over each part. */
+/** The height of the tabs over each part, in the scene's own pixels as all that follows. */
 const TABS = 36;
+/** How dark a bar is that stands for a word, as its letters leave paper between them. */
+const WORDS = 0.5;
+
+/** The middle and the length of each word in the sidebar, and the middle of the row that is marked. */
+const SIDEBAR = {
+	plain: {
+		rows: [20, 32, 52, 50, 92, 46, 125, 58, 156, 69, 188, 58, 221, 46, 252, 65, 292, 46],
+		marked: 125,
+	},
+	ultimate: {
+		rows: [18, 46, 60, 85, 127, 46, 161, 56, 178, 80, 212, 60, 240, 50, 271, 48, 309, 65, 351, 46],
+		marked: 127,
+	},
+} as const;
+
+/** Words in what is open beside a chat: how far in, how far down, how long. */
+const LINES = {
+	beside: [
+		[34, 20, 30],
+		[14, 51, 110],
+		[20, 83, 120],
+		[32, 122, 80],
+		[62, 163, 50],
+		...[170, 0, 150, 170, 160, 170, 160, 150].map((long, at) => [95, 241 + at * 22, long] as const),
+	],
+	terminals: [
+		[22, 11, 50],
+		[22, 27, 66],
+		[12, 43, 60],
+	],
+	files: [190, 0, 160, 110, 110, 120, 14, 0, 120, 190, 200].map((long, at) => [33, 11 + at * 20, long] as const),
+} as const;
+/** Ultimate lists above the changes what isn't committed. */
+const LISTED = 55;
 
 const TEXT = "--semantic-color-text-primary";
 const SOFT = "--semantic-color-text-secondary";
 const LINK = "--semantic-color-text-link";
 const GROUND = "--semantic-color-background-canvas";
 
-/** Draws `scene` at `x`, `y`, `width` wide, in `colors`. */
+/** Draws `scene` as it is in `look` at `x`, `y`, `width` wide, in `colors`. */
 export function drawPreview(
 	pen: Pen,
 	scene: SceneName,
+	look: keyof typeof PLACED,
 	colors: readonly string[],
 	scheme: Scheme,
 	x: number,
@@ -67,58 +65,71 @@ export function drawPreview(
 	const dressed = new Map(parts.map(([part, { values }]) => [part, values]));
 	const wide = SCENES[scene];
 	const high = wide * TALL;
+	const placed = PLACED[look][scene];
 	pen.save();
 	pen.translate(x, y);
 	pen.scale(width / wide, width / wide);
-	const box = (values: typeof page, token: string, left: number, top: number, w: number, h: number) => {
-		pen.fillStyle = values[token]!;
-		pen.fillRect(left, top, w, h);
-	};
-	const side = sidebar.values;
-	box(side, "--u-sidebar", 0, 0, SIDEBAR, high);
-	box(side, "--u-accent", 0, 82, SIDEBAR, 26);
-	for (const [at, long] of [42, 60, 74, 96, 88, 70, 82].entries()) box(side, SOFT, 48, 14 + at * 26, long, 6);
-	const share = high / colors.length;
-	for (const [at, color] of colors.entries()) {
+	const box = (color: string, left: number, top: number, w: number, h: number, corner = 0) => {
 		pen.fillStyle = color;
-		pen.fillRect(SIDEBAR - 5, at * share, 5, share + 0.5);
-	}
-
-	const room = wide - SIDEBAR;
-	box(page, GROUND, SIDEBAR, 0, room, high);
-	/** A message box, and lines of words. */
-	const write = (left: number, top: number, w: number) =>
-		box(dressed.get("write") ?? page, dressed.has("write") ? GROUND : "--u-card", left, top, w, 70);
-	const words = (values: typeof page, left: number, top: number, w: number, lines: readonly number[]) => {
-		for (const [at, line] of lines.entries())
-			box(values, at % 4 === 3 ? LINK : TEXT, left, top + at * 22, w * line, 6);
+		pen.beginPath();
+		pen.roundRect(left, top, w, h, corner);
+		pen.fill();
 	};
-	if (scene === "start") {
-		words(page, SIDEBAR + room * 0.3, high * 0.33, room, [0.4]);
-		write(SIDEBAR + 16, high * 0.42, room - 32);
+	/** A bar where a word is, around the line `middle`. */
+	const word = (color: string, left: number, middle: number, w: number) => {
+		pen.globalAlpha = WORDS;
+		box(color, left, middle - 4, w, 8, 1);
+		pen.globalAlpha = 1;
+	};
+	const placesOf = (part: keyof typeof placed) =>
+		(placed[part] ?? []).map(
+			(place) => place.map((share) => share * wide) as [number, number, number, number, number],
+		);
+
+	box(page[GROUND]!, 0, 0, wide, high);
+	const side = sidebar.values;
+	for (const place of placesOf("sidebar")) box(side["--u-sidebar"]!, ...place);
+	const edge = placesOf("sidebar")[0]![2];
+	const { rows, marked } = SIDEBAR[look];
+	// The start page is the project's own row.
+	box(side["--u-accent"]!, 8, (scene === "start" && look === "plain" ? 92 : marked) - 16, edge - 21, 32, 3);
+	for (let at = 0; at < rows.length; at += 2) word(side[SOFT]!, 50, rows[at]!, rows[at + 1]!);
+	const share = placesOf("sidebar")[0]![3] / colors.length;
+	for (const [at, color] of colors.entries()) box(color, edge - 5, at * share, 5, share + 0.5);
+
+	const tabs = (left: number, top: number, w: number) => {
+		box(page["--semantic-color-background-surface"]!, left, top, w, TABS);
+		word(page[TEXT]!, left + 18, top + 18, 40);
+	};
+	const [write] = placesOf("write");
+	const [said] = placesOf("messages");
+	if (said === undefined) word(page[TEXT]!, (edge + wide) / 2 - 102, 220, 204);
+	else {
+		const [, top, , h] = said;
+		const [left, , w] = write!;
+		tabs(edge, 0, wide - edge);
+		box(dressed.get("messages")?.[GROUND] ?? page["--semantic-color-background-fill-secondary"]!, ...said);
+		// The answer: how it was found, words, and code where there is room.
+		let line = top + h + (look === "plain" ? 84 : 55);
+		word(page[SOFT]!, left, line - (look === "plain" ? 48 : 28), w * 0.6);
+		for (let more = Math.round(800 / w); more > 0; more--, line += 24)
+			word(page[more === 1 ? LINK : TEXT]!, left, line, w * (more === 1 ? 0.6 : 0.95));
+		const room = Math.min(117, write![1] - 20 - line);
+		if (room > 40) box(page["--semantic-color-background-fill-secondary"]!, left, line, w, room, 4);
 	}
-	for (const [part, px, py, pw, ph] of PANES[scene]) {
-		const [left, top, w, h] = [SIDEBAR + px * room, py * high, pw * room, ph * high];
-		box(page, "--semantic-color-background-surface", left, top, w, TABS);
-		box(page, TEXT, left + 14, top + 15, 44, 6);
-		if (part === "chat") {
-			const said = dressed.get("messages");
-			box(
-				said ?? page,
-				said ? GROUND : "--semantic-color-background-fill-secondary",
-				left + w * 0.4,
-				top + 54,
-				w * 0.6 - 14,
-				44,
-			);
-			words(page, left + 14, top + 128, w - 28, [0.9, 0.6, 0.8, 0.3]);
-			write(left + 14, top + h - 106, w - 28);
-			continue;
+	box(dressed.get("write")?.[GROUND] ?? page["--u-card"]!, ...write!);
+
+	for (const part of ["beside", "terminals", "files"] as const)
+		for (const [left, top, w, h] of placesOf(part)) {
+			// What has no colour of its own has that of what is open beside a chat.
+			const values = dressed.get(part) ?? dressed.get("beside") ?? page;
+			tabs(left, top - TABS, w);
+			box(values[GROUND]!, left, top, w, h);
+			const listed = part === "beside" && look === "ultimate" ? LISTED : 0;
+			for (const [into, down, long] of LINES[part]) {
+				if (down + listed > h - 30) break;
+				if (long > 0) word(values[TEXT]!, left + into, top + down + listed, Math.min(long, w - into - 12));
+			}
 		}
-		// What has no colour of its own has that of what is open beside a chat.
-		const values = dressed.get(part) ?? dressed.get("beside") ?? page;
-		box(values, GROUND, left, top + TABS, w, h - TABS);
-		words(values, left + 14, top + TABS + 18, w - 28, [0.5, 0.7, 0.8, 0.4, 0.65].slice(0, Math.floor(h / 60)));
-	}
 	pen.restore();
 }

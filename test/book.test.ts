@@ -75,7 +75,8 @@ it("draws a preview in colours the theme has, for every pattern", () => {
 	) as CanvasRenderingContext2D;
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
 		for (const scheme of ["light", "dark"] as const)
-			drawPreview(pen, sceneOf(pattern, hexes(pattern).length), hexes(pattern), scheme, 0, 0, 88);
+			for (const look of ["plain", "ultimate"] as const)
+				drawPreview(pen, sceneOf(pattern, hexes(pattern).length), look, hexes(pattern), scheme, 0, 0, 88);
 	assert.deepEqual(
 		[...used].filter((color) => !/^#[0-9a-f]{6}$/.test(String(color))),
 		[],
