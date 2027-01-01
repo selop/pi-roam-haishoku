@@ -1,7 +1,7 @@
 // The 233 patterns of the second volume of A Dictionary of Color Combinations (和田三造, 配色事典 応用編; the originals are of
 // 1935 to 1938) and the colours they are made of. Numbers, names and colour values are those Shikifu Codex
 // (shikifucodex.com) transcribed from the printed book, by way of github.com/estevesjh/sanzo-wada-colors. Generated once,
-// not edited.
+// not edited. The MIT License of this repository doesn't cover them: see NOTICE.md.
 
 /** A colour: its value on a screen, its Japanese name, how that is read, and its English name. */
 export type Color = readonly [hex: string, name: string, kana: string, english: string];

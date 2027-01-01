@@ -23,4 +23,7 @@ each color yourself.
 After Sanzo Wada's 配色事典. The color data is [Shikifu Codex](https://shikifucodex.com)'s, by way of
 [sanzo-wada-colors](https://github.com/estevesjh/sanzo-wada-colors); Shikifu Codex names no license for it.
 
+The code is under the [MIT License](LICENSE), which covers neither the color data nor the
+[other parts that come from elsewhere](NOTICE.md).
+
 [Working on the code](docs/development.md)
