@@ -1,0 +1,50 @@
+# Working on the code
+
+Needs Node 26.15.1 or newer.
+
+```sh
+npm install --ignore-scripts
+npm run format
+npm run check
+npm test
+```
+
+## Where things are
+
+Nearly every file says at its top what it does. To start with: `web.tsx` is what Pi Roam loads on the page,
+`book.tsx` the opened booklet, `booklet.ts` the book in three.js, `theme.ts` the style sheet made from a pattern,
+`wearing.ts` how the page puts it on, `flight.ts` the colors flying there.
+
+What the code can't say:
+
+- three.js comes with every page's first load, as a plugin's page code can't be loaded later.
+- The booklet keeps the manner of a small Japanese color book, but reproduces none of the printed book's pages or
+  pictures. Keep it so.
+
+## The color data
+
+Numbers, colors and names in `data.ts` are those Shikifu Codex transcribed from the printed book (配色事典 応用編,
+Seigensha, 2020). Eleven patterns were compared with the
+[publisher's pictures](https://en.seigensha.com/books/978-4-86152-772-2/), all alike. The months and their patterns, 1 to
+72, are the book's; the times of day after them are sorted by eye (`sections.ts`).
+
+Shikifu Codex names no license for its data: ask there before you publish or reuse it.
+
+## The scenes
+
+The pages of the booklet show recorded pages: `scene/plain.ts` of Pi Roam 1.12.0, `scene/ultimate.ts` of one with Ultimate
+2027.1.4. They stay as they are when Pi Roam changes. To record them anew:
+
+1. Start a Pi of its own, `pi-roam start --dir <empty folder> --port 0`, and install this plugin. Never record a Pi you
+   use.
+2. Fill it with made-up projects, a chat, changed files and a terminal. Open its page at least 768 px wide, wearing no
+   pattern.
+3. Run `scene/record.js` in the browser's console. Set up each scene of `scenes.ts` with Pi Roam's own panes and keep
+   what `page()` answers for it; `await scenes({ start, chat, … })` is then the file.
+4. Run `scene/measure.js` in a page that has the scenes' fonts, once for each look: its answers are `scene/places.ts`.
+
+For the present ones the sidebar was made narrower, and in Ultimate's the head of the side chat, one tab and a button
+were taken out for room.
+
+The markup, rules and icons in them are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser)
+and Google's Material Symbols (Apache 2.0).

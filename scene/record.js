@@ -1,6 +1,7 @@
 // Records pages of a Pi Roam as the scenes the booklet shows (scene/plain.ts, scene/ultimate.ts): the markup of each
 // without what isn't seen, and the style rules that match in any of them. Run it in the page of a throwaway Pi whose
-// projects, chats and people are made up, at least 768 px wide, wearing no pattern. See README.md, "The scenes".
+// projects, chats and people are made up, at least 768 px wide, wearing no pattern. See
+// docs/development.md, "The scenes".
 
 /** The page shown now: call it once for each scene, and keep what it answers. */
 // biome-ignore lint/correctness/noUnusedVariables: whoever runs the file calls it
