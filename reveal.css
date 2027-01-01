@@ -34,7 +34,7 @@
 }
 
 :root[data-wearing]::view-transition-group(booklet-foot),
-:root[data-wearing]::view-transition-group(booklet-corner) {
+:root[data-wearing]::view-transition-group(booklet-controls) {
 	z-index: 3;
 }
 
@@ -49,20 +49,15 @@
 	animation-delay: 300ms;
 }
 
-/* The corner grows by a button: it is there at once, as wide as it gets. */
-:root[data-wearing]::view-transition-old(booklet-corner) {
+/* The controls beside the book are there at once, in what the page wears. */
+:root[data-wearing]::view-transition-old(booklet-controls) {
 	display: none;
 }
 
-:root[data-wearing]::view-transition-group(booklet-corner),
-:root[data-wearing]::view-transition-new(booklet-corner) {
+:root[data-wearing]::view-transition-group(booklet-controls),
+:root[data-wearing]::view-transition-new(booklet-controls) {
 	animation: none;
 	mix-blend-mode: normal;
-}
-
-/* Firefox would keep the shape it had. */
-:root[data-wearing]::view-transition-new(booklet-corner) {
-	block-size: 100%;
 }
 
 /* The page's own names would lift what has them out of the page. */

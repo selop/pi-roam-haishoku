@@ -2,7 +2,7 @@
 // fingers: the patterns of the open pages, the way back and on, and the sections. The page stays in sight behind it, so
 // that a pattern shows what it does the moment it is picked.
 
-import { Button, IconButton } from "@earendil-works/elanor-react";
+import { IconButton } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
 import {
 	ArrowBackIcon,
@@ -15,7 +15,7 @@ import {
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./book.module.css";
-import { Booklet, type Pointed } from "./booklet.ts";
+import { Booklet, type Edge, type Pointed } from "./booklet.ts";
 import type { Chip } from "./flight.ts";
 import { PageHint } from "./hint.ts";
 import { messages } from "./messages.ts";
@@ -43,6 +43,26 @@ function pointOf({ clientX: x, clientY: y, currentTarget }: MouseEvent) {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+/** How far the controls keep from the book, in pixels: it leans that much towards them with the pointer. */
+const GAP = 14;
+
+/**
+ * Where the controls go: beside the open book's upper right corner, or above it where the window ends too soon. `room` is
+ * the window without its margins; `box` always has the room of both controls, so that neither moves the other.
+ */
+function placeOf({ top, bottom, head }: Edge, room: HTMLElement, box: HTMLElement) {
+	const { offsetWidth: width, offsetHeight: height } = box;
+	const right = room.offsetLeft + room.clientWidth;
+	const lean = (bottom.x - top.x) / (bottom.y - top.y);
+	const x = top.x + lean * height + GAP;
+	const beside = x + width <= right;
+	return {
+		beside,
+		left: (beside ? x : Math.min(top.x, right) - width) - room.offsetLeft,
+		top: Math.max(0, (beside ? top.y : head - GAP - height) - room.offsetTop),
+	};
+}
+
 /** The booklet, once it is known which pattern to open it at. */
 export function Book({ close }: ModalRouteProps) {
 	return useWornKnown() ? <OpenBook close={close} /> : null;
@@ -62,8 +82,11 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	/** The colour pointed at below the book. */
 	const below = useRef<string>(undefined);
 	const sections = useRef<HTMLElement>(null);
+	const room = useRef<HTMLDivElement>(null);
+	const controls = useRef<HTMLDivElement>(null);
 	const [opening, setOpening] = useState(() => openingOf(worn));
 	const [picture, setPicture] = useState(true);
+	const [place, setPlace] = useState<ReturnType<typeof placeOf>>();
 	/** Lets the colours of `pattern` fly from `chips` onto the page, for which the book steps back. */
 	const fly = (pattern: number, chips: readonly Chip[]) => {
 		if (pattern === worn || ink.current === null || drops.current === null) return;
@@ -112,6 +135,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 				onOpening: setOpening,
 				onColor: (pointed) => now.current.point(pointed),
 				onPattern: (pattern, chips) => now.current.fly(pattern, chips),
+				onFit: (edge) => setPlace(placeOf(edge, room.current!, controls.current!)),
 			});
 			booklet.current = book;
 			book.open(at, takeOrigin());
@@ -176,15 +200,35 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			) : (
 				<p className={styles.noPicture}>{t("noPicture")}</p>
 			)}
-			<div className={styles.corner}>
-				{worn === 0 ? null : (
-					<Button hierarchy="secondary" onClick={(event) => wear(0, pointOf(event))}>
+			<div className={styles.room} ref={room}>
+				<div
+					className={styles.controls}
+					data-beside={place?.beside}
+					ref={controls}
+					style={place && { left: place.left, top: place.top }}
+				>
+					<button
+						className={`${styles.control} ${styles.takeOff}`}
+						data-worn={worn !== 0}
+						onClick={(event) => wear(0, pointOf(event))}
+						type="button"
+					>
+						<span aria-hidden="true" className={styles.swatch}>
+							{hexesOf(worn).map((color) => (
+								<span key={color} style={{ background: color }} />
+							))}
+						</span>
 						{t("takeOff")}
-					</Button>
-				)}
-				<IconButton aria-label={t("close")} hierarchy="secondary" onClick={close}>
-					<CloseIcon />
-				</IconButton>
+					</button>
+					<button
+						aria-label={t("close")}
+						className={`${styles.control} ${styles.close}`}
+						onClick={close}
+						type="button"
+					>
+						<CloseIcon />
+					</button>
+				</div>
 			</div>
 			<div className={styles.foot}>
 				<ErrorLine text={error} />
