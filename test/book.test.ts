@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { contrast, hex } from "../color.ts";
+import { bookOutfit } from "../custom.ts";
 import { COLORS, PATTERNS } from "../data.ts";
 import { cutTo, polygonOf, uncovered } from "../flood.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
@@ -11,7 +11,8 @@ import PLAIN from "../scene/plain.ts";
 import ULTIMATE from "../scene/ultimate.ts";
 import { SCENES, sceneOf } from "../scenes.ts";
 import { OPENINGS, openingOf, SECTIONS, sectionAt } from "../sections.ts";
-import { homesOf, lookOf, type Scheme } from "../theme.ts";
+import { lookOf } from "../theme.ts";
+import { faintIn } from "./reads.ts";
 
 const hexes = (pattern: number) => PATTERNS[pattern - 1]!.map((color) => COLORS[color]![0]);
 
@@ -118,77 +119,16 @@ it("shows scenes that lead nowhere and have the parts a pattern dresses", () => 
 });
 
 it("reads in every pattern, light and dark, on every part of the page", () => {
-	const words = [
-		"--semantic-color-text-primary",
-		"--semantic-color-text-secondary",
-		"--semantic-color-text-link",
-		"--semantic-color-icon-primary",
-		"--semantic-color-icon-secondary",
-		"--semantic-color-text-negative",
-		"--semantic-color-text-positive",
-		"--semantic-color-text-warning",
-		"--semantic-color-text-code-keyword",
-		"--semantic-color-text-code-string",
-		"--semantic-color-text-code-function",
-		"--semantic-color-text-code-type",
-		"--semantic-color-text-code-number",
-		"--u-amber",
-		"--u-news",
-	];
-	const grounds = [
-		"--semantic-color-background-canvas",
-		"--semantic-color-background-surface",
-		"--semantic-color-background-fill-secondary",
-		"--semantic-color-background-fill-secondary-hover",
-	];
-	const fills = [
-		"primary",
-		"primary-hover",
-		"primary-active",
-		"primary-negative",
-		"primary-positive",
-		"primary-neutral",
-		"selected",
-	];
 	const poor: string[] = [];
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
-		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
-			const { page, sidebar, parts } = lookOf(hexes(pattern), scheme);
-			assert.equal(parts.length, Math.min(5, hexes(pattern).length - 2), "a part for each colour more");
-			for (const [place, values] of [
-				["page", page] as const,
-				["sidebar", sidebar.values] as const,
-				...parts.map(([part, { values }]) => [part, values] as const),
-			]) {
-				const check = (word: string, ground: string) => {
-					const reads = contrast(values[word]!, values[ground]!);
-					if (!(reads >= 4.5))
-						poor.push(`${pattern} ${scheme} ${place}: ${word} on ${ground} ${reads.toFixed(2)}`);
-				};
-				for (const word of words) for (const ground of grounds) check(word, ground);
-				for (const fill of fills)
-					check("--semantic-color-text-on-primary-fill", `--semantic-color-background-fill-${fill}`);
-			}
-		}
-	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
-});
-
-it("reads in every hue a project of Ultimate's can have", () => {
-	const poor: string[] = [];
-	for (let pattern = 1; pattern <= PATTERNS.length; pattern++)
-		for (const scheme of ["light", "dark"] as const satisfies readonly Scheme[]) {
-			const { values, projects } = lookOf(hexes(pattern), scheme).sidebar;
-			for (const [which, { name, tile }] of Object.entries(projects))
-				for (let h = 0; h < 360; h += 10) {
-					const check = (what: string, color: string, ground: string) => {
-						const reads = contrast(color, values[ground]!);
-						if (!(reads >= 4.5))
-							poor.push(`${pattern} ${scheme} ${which} ${what} hue ${h} on ${ground} ${reads}`);
-					};
-					check("name", hex({ ...name, h }), "--u-sidebar");
-					check("name", hex({ ...name, h }), "--u-accent");
-					check("tile", hex({ ...tile, h }), "--u-sidebar");
-				}
+		for (const scheme of ["light", "dark"] as const) {
+			const outfit = bookOutfit(pattern)!;
+			poor.push(...faintIn(outfit, scheme));
+			assert.equal(
+				lookOf(outfit, scheme).parts.length,
+				Math.min(5, outfit.colors.length - 2),
+				"a part for each colour more",
+			);
 		}
 	assert.deepEqual(poor.slice(0, 20), [], `${poor.length} too faint`);
 });
@@ -209,12 +149,12 @@ it("turns a leaf from its stack over to the other one, without stretching it", (
 
 it("sends each colour to a part of its own, and the strongest over the page", () => {
 	for (let pattern = 1; pattern <= PATTERNS.length; pattern++) {
-		const homes = homesOf(hexes(pattern));
+		const homes = bookOutfit(pattern)!.homes;
 		assert.equal(homes.length, hexes(pattern).length);
 		// One pattern has a colour more than there are parts: it goes over the page, too.
 		assert.equal(new Set(homes).size, Math.min(7, homes.length), `${pattern}: ${homes}`);
 		assert.ok(homes.includes("page") && homes.includes("sidebar"), String(pattern));
-		const dressed = lookOf(hexes(pattern), "light").parts.map(([part]) => part);
+		const dressed = lookOf(bookOutfit(pattern)!, "light").parts.map(([part]) => part);
 		assert.deepEqual(new Set(homes), new Set(["page", "sidebar", ...dressed]), String(pattern));
 	}
 });

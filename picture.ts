@@ -4,7 +4,7 @@
 
 import type { Ctx } from "@earendil-works/pi-roam/v1";
 import { SCENES, type SceneName, Scenes, TALL } from "./scenes.ts";
-import { type Scheme, styleOf } from "./theme.ts";
+import { type Outfit, type Scheme, styleOf } from "./theme.ts";
 
 const escaped = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
@@ -71,11 +71,11 @@ export function partsOf(ask: Ask, scene: SceneName) {
 /** The next frame: what took long before it and what does after it hold up one each, not one together. */
 export const frame = () => new Promise(requestAnimationFrame);
 
-/** The page `scene` dressed in `colors`, `width` pixels wide. */
+/** The page `scene` dressed in `outfit`, `width` pixels wide. */
 export async function pictureOf(
 	ask: Ask,
 	scene: SceneName,
-	colors: readonly string[],
+	outfit: Outfit,
 	scheme: Scheme,
 	width: number,
 ): Promise<HTMLCanvasElement> {
@@ -90,8 +90,8 @@ export async function pictureOf(
 		css.replaceAll(/100[dsl]?vh/g, high) +
 		`:root{color-scheme:${scheme}}*{animation:none!important;transition:none!important;content-visibility:visible!important}` +
 		`html{display:block;zoom:${zoom};height:${high};background:var(--semantic-color-background-canvas)}` +
-		styleOf(colors);
-	const swatch = colors.map((color) => `<span style="background:${color}"></span>`).join("");
+		styleOf(outfit);
+	const swatch = outfit.colors.map((color) => `<span style="background:${color}"></span>`).join("");
 	const svg =
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ${attributes} data-color-scheme="${scheme}">` +
 		`<style>${escaped(style)}</style><foreignObject width="100%" height="100%">` +

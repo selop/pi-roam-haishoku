@@ -1,6 +1,7 @@
 import { allow, constant, defineFacet, deny } from "@earendil-works/pi-roam/v1";
 import { PageHeadScripts } from "@earendil-works/pi-roam/v1/server";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
+import { serveOwn } from "./own.server.ts";
 import { Worn } from "./preferences.ts";
 import { HEAD_SCRIPT } from "./remembered.ts";
 import plain from "./scene/plain.ts";
@@ -12,6 +13,7 @@ const LOOKS = { plain, ultimate };
 export default defineFacet((host, self) => {
 	self.contribute(Preferences, [Worn]);
 	self.contribute(PageHeadScripts, { source: HEAD_SCRIPT, when: "always" });
+	serveOwn(host);
 	host.serve(
 		Scenes,
 		() => ({
