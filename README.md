@@ -2,7 +2,7 @@
 
 A small 3D booklet that dresses Pi Roam in one of 233 color patterns.
 
-![The booklet opens from the title bar, its pages turn, and the colors of the page that is pressed fly out and flood Pi Roam](docs/booklet.webp)
+![The booklet opens from the title bar, its pages turn, and the colors of the page that is pressed fly out and flood Pi Roam](https://raw.githubusercontent.com/selop/pi-roam-haishoku/media/booklet.webp)
 
 ## Install
 

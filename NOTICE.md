@@ -11,7 +11,7 @@ license for them, and the MIT License here doesn't cover them.
 ## The recorded pages
 
 `scene/plain.ts` and `scene/ultimate.ts` hold markup, style rules and icons recorded from Pi Roam and Ultimate, and
-`docs/booklet.webp` shows them. They stay under their own licenses:
+`booklet.webp` on the branch `media`, the picture in the README, shows them. They stay under their own licenses:
 
 - **[Pi Roam](https://github.com/earendil-works/pi)** and its components, **Elanor**: MIT, Copyright (c) 2026 Earendil Inc.
 - **[Ultimate](https://github.com/HazAT/ultimate)** (`scene/ultimate.ts`): MIT, Copyright (c) 2026 Daniel Griesser.
