@@ -53,7 +53,7 @@ const LEAD = "--semantic-color-background-fill-primary";
  * What the page runs before its own scripts. `frames` and `saves`, of preferences, can be held back, so that what flies
  * stays in the air and what is saved stays under way for as long as a case needs; all else goes on, as a link that says
  * nothing is closed after a while. `wears` is every color the page wore, in order;
- * `presses` are the ends of all presses, those the plugin hands on too.
+ * `presses` are all presses, those the plugin hands on too.
  */
 const WATCH = `{
 	const gate = (on, name, held, meant = () => true) => {
@@ -84,7 +84,7 @@ const WATCH = `{
 		if (color !== wears.at(-1)) wears.push(color);
 	}).observe(document, { attributeFilter: ["data-color-scheme"], subtree: true });
 	window.presses = [];
-	for (const type of ["pointerup", "click"])
+	for (const type of ["pointerdown", "pointerup", "click"])
 		addEventListener(type, ({ target }) => void presses.push(type + " on " + target.localName), true);
 	addEventListener("pointermove", () => { window.pointed = true; });
 }`;
@@ -160,6 +160,9 @@ async function opened(t: TestContext, { still = false, plugins = [] as readonly 
 				await mouse("mouseMoved", { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }, 1);
 			await mouse("mouseReleased", to);
 		},
+		/** Fingers that came or moved, each at its place in the list; none: all are lifted. */
+		fingers: (type: "touchStart" | "touchMove" | "touchEnd", ...points: readonly Point[]) =>
+			browser.call("Input.dispatchTouchEvent", { type, touchPoints: points.map((point, id) => ({ ...point, id })) }),
 		/** How the book shows the pointer at `point`: "pointer" on a pattern, "grab" where a press turns the leaf. */
 		cursorAt: async ({ x, y }: Point): Promise<string> => {
 			await browser.evaluate("void (window.pointed = false)");
@@ -235,22 +238,28 @@ it("wears the later of two patterns picked quickly, also when the first is saved
 	await browser.wait(wornIs(2));
 });
 
+/** Where the open book lies, once it does: a pattern on each page, and the paper below the right one. */
+async function lying(page: Awaited<ReturnType<typeof opened>>) {
+	// Each page has its button right below it.
+	await page.browser.settled('[aria-label^="Make pattern 002"]');
+	const left = await page.middleOf('[aria-label^="Make pattern 001"]');
+	const right = await page.middleOf('[aria-label^="Make pattern 002"]');
+	const wide = right.x - left.x;
+	const y = Math.round(right.y - wide * 0.7);
+	const pattern = { x: right.x, y };
+	const over = (point: Point, cursor: string) => page.until(async () => (await page.cursorAt(point)) === cursor);
+	await over(pattern, "pointer");
+	return {
+		...{ wide, pattern, over, other: { x: left.x, y } },
+		paper: { x: right.x, y: Math.round(right.y - wide * 0.15) },
+	};
+}
+
 it("turns a page pressed or dragged, and wears a pattern pressed in the book", LIMIT, async (t) => {
 	const page = await opened(t);
 	const { browser } = page;
 	await page.openBook();
-	await browser.settled('[aria-label^="Make pattern 002"]');
-	// On the right page, whose lower edge is right above its button: the pattern, and the paper below it.
-	const [left, right] = [
-		await page.middleOf('[aria-label^="Make pattern 001"]'),
-		await page.middleOf('[aria-label^="Make pattern 002"]'),
-	];
-	const wide = right.x - left.x;
-	const pattern = { x: right.x, y: Math.round(right.y - wide * 0.7) };
-	const paper = { x: right.x, y: Math.round(right.y - wide * 0.15) };
-	const over = (point: Point, cursor: string) => page.until(async () => (await page.cursorAt(point)) === cursor);
-
-	await over(pattern, "pointer");
+	const { wide, pattern, paper, over } = await lying(page);
 	await page.drag(pattern, { x: pattern.x - wide * 1.6, y: pattern.y });
 	assert.deepEqual(await page.turnedFrom(1), pagesAt(2), "dragged");
 	await over(pattern, "pointer");
@@ -278,11 +287,29 @@ it("turns a page pressed or dragged, and wears a pattern pressed in the book", L
 	await page.press(pattern);
 	assert.deepEqual(await page.turnedFrom(8), pagesAt(9), "the book pressed");
 	assert.deepEqual(await browser.evaluate("presses"), [
-		...["pointerup on html", "click on html", "click on button"],
-		...["pointerup on html", "pointerup on canvas", "click on html"],
+		...["pointerdown on html", "pointerup on html", "click on html", "click on button"],
+		// From there on the book holds the pointer.
+		...["pointerdown on html", "pointerdown on canvas", "pointerup on canvas", "click on canvas"],
 	]);
 	await browser.evaluate("frames.release()");
 	await browser.wait(`wears.at(-1) === "${leadOf(pagesAt(7)[1]!)}" && ${LANDED}`);
+});
+
+it("hears of a release outside the book, and turns a page with one finger", LIMIT, async (t) => {
+	const page = await opened(t);
+	await page.openBook();
+	const { wide, pattern, other } = await lying(page);
+	// Straight down, as a leaf would come along otherwise.
+	await page.drag(pattern, { ...pattern, y: (await page.middleOf("nav")).y });
+	assert.equal(await page.cursorAt(other), "pointer", "nothing is held any more");
+
+	const half = { x: pattern.x - wide * 0.5, y: pattern.y };
+	await page.fingers("touchStart", pattern);
+	await page.fingers("touchMove", half);
+	await page.fingers("touchStart", half, other);
+	await page.fingers("touchMove", { x: pattern.x - wide * 1.4, y: pattern.y }, other);
+	await page.fingers("touchEnd");
+	assert.deepEqual(await page.turnedFrom(1), pagesAt(2));
 });
 
 it("finds each part of Pi Roam that a color is for, in a chat with its panes open", LIMIT, async (t) => {
