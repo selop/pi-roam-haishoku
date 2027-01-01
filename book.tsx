@@ -22,6 +22,7 @@ import { copyOf, namesOf, startOf } from "./custom.ts";
 import { Editors } from "./editor.tsx";
 import type { Chip } from "./flight.ts";
 import { PageHint } from "./hint.ts";
+import { leave } from "./leave.ts";
 import { messages } from "./messages.ts";
 import { useMaking, useMine } from "./mine.ts";
 import { takeOrigin } from "./origin.ts";
@@ -256,7 +257,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			className={styles.dialog}
 			onCancel={(event) => {
 				event.preventDefault();
-				close();
+				leave(close);
 			}}
 			onKeyDown={(event) => {
 				// Pi Roam's own keys belong to the page behind.
@@ -301,7 +302,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					<button
 						aria-label={t("close")}
 						className={`${styles.control} ${styles.close}`}
-						onClick={close}
+						onClick={() => leave(close)}
 						type="button"
 					>
 						<CloseIcon />
