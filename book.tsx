@@ -308,7 +308,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					</button>
 				</div>
 			</div>
-			<div className={styles.copies} data-worn={worn !== 0}>
+			<div className={styles.copies}>
 				{pages.map(({ pattern, label }, side) =>
 					isPrinted(pattern) ? (
 						<button
