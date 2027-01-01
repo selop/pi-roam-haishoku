@@ -4,7 +4,7 @@
 
 import { PLACED } from "./scene/places.ts";
 import { SCENES, type SceneName, TALL } from "./scenes.ts";
-import { lookOf, type Scheme } from "./theme.ts";
+import { lookOf, type Outfit, type Scheme } from "./theme.ts";
 
 type Pen = CanvasRenderingContext2D;
 
@@ -50,18 +50,19 @@ const SOFT = "--semantic-color-text-secondary";
 const LINK = "--semantic-color-text-link";
 const GROUND = "--semantic-color-background-canvas";
 
-/** Draws `scene` as it is in `look` at `x`, `y`, `width` wide, in `colors`. */
+/** Draws `scene` as it is in `look` at `x`, `y`, `width` wide, in `outfit`. */
 export function drawPreview(
 	pen: Pen,
 	scene: SceneName,
 	look: keyof typeof PLACED,
-	colors: readonly string[],
+	outfit: Outfit,
 	scheme: Scheme,
 	x: number,
 	y: number,
 	width: number,
 ) {
-	const { page, sidebar, parts } = lookOf(colors, scheme);
+	const { page, sidebar, parts } = lookOf(outfit, scheme);
+	const { colors } = outfit;
 	const dressed = new Map(parts.map(([part, { values }]) => [part, values]));
 	const wide = SCENES[scene];
 	const high = wide * TALL;

@@ -14,15 +14,16 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { messages as chrome, TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { modalRouteView, openModalRoute, useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
-import { type PreferenceControlProps, preferenceView, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { type PreferenceControlProps, preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
 import styles from "./book.module.css";
 import { Book } from "./book.tsx";
 import { messages } from "./messages.ts";
+import { outfitOf, useMine } from "./mine.ts";
 import { useOrigin } from "./origin.ts";
-import { hexesOf } from "./pages.ts";
 import { colorsPlugin } from "./plugin.ts";
 import { Worn } from "./preferences.ts";
-import { WearingHold } from "./wearing.ts";
+import { isPrinted, letterOf } from "./sections.ts";
+import { useWorn, WearingHold } from "./wearing.ts";
 
 const BookRoute = plugin("selop.color-combinations").modalRoute("book");
 
@@ -48,15 +49,25 @@ export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 });
 
-const numbered = (pattern: number): string => String(pattern).padStart(3, "0");
+/** What the page wears, and its name among the book's or the person's own. */
+function useWornName() {
+	const mine = useMine();
+	const worn = useWorn() ?? 0;
+	const own = worn !== 0 && !isPrinted(worn);
+	const name = own
+		? letterOf(mine?.findIndex(({ pattern }) => pattern === worn) ?? -1)
+		: String(worn).padStart(3, "0");
+	return { worn, own, name };
+}
 
 /** The pattern worn as a small swatch, or the cover's colours. */
 function Swatch({ pattern }: { readonly pattern: number }) {
-	const colors = hexesOf(pattern);
+	const colors = outfitOf(pattern)?.colors ?? ["#c65f10", "#f9b900", "#008c86", "#006c92"];
 	return (
 		<span aria-hidden="true" className={styles.swatch}>
-			{(colors.length === 0 ? ["#c65f10", "#f9b900", "#008c86", "#006c92"] : colors).map((color) => (
-				<span key={color} style={{ background: color }} />
+			{colors.map((color, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a colour is its place
+				<span key={at} style={{ background: color }} />
 			))}
 		</span>
 	);
@@ -65,11 +76,11 @@ function Swatch({ pattern }: { readonly pattern: number }) {
 /** On every page, in the title bar; where that has no room, in the sheet or menu it keeps the rest in, there with words. */
 function BookButton() {
 	const { t } = useMessages(messages);
-	const [worn] = usePreference(Worn);
+	const { worn, own, name } = useWornName();
 	const href = useModalRouteHref();
 	useCommand(OpenBook, () => openModalRoute(BookRoute));
 	useOrigin(BookRoute);
-	const label = worn === 0 ? t("open") : t("openWorn", numbered(worn));
+	const label = worn === 0 ? t("open") : t(own ? "openWornOwn" : "openWorn", name);
 	return (
 		<TitleBarItem id={colorsPlugin.id("button")}>
 			<ButtonLink aria-label={label} hierarchy="tertiary" href={href(BookRoute)} semantic="neutral" title={label}>
@@ -83,14 +94,14 @@ function BookButton() {
 /** In the person's settings: what is worn, and the way to the booklet. */
 function WornRow({ label, description }: PreferenceControlProps) {
 	const { t } = useMessages(messages);
-	const [worn] = usePreference(Worn);
+	const { worn, own, name } = useWornName();
 	const href = useModalRouteHref();
 	return (
 		<ValueRow
 			description={description}
 			href={href(BookRoute)}
 			label={label}
-			value={worn === 0 ? t("none") : t("pattern", numbered(worn))}
+			value={worn === 0 ? t("none") : t(own ? "patternOwn" : "pattern", name)}
 		/>
 	);
 }

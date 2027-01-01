@@ -1,21 +1,19 @@
 // The booklet's pages, drawn onto canvases in millimetres: a small Pi Roam on each, dressed in the page's pattern
 // (picture.ts, and preview.ts until that is there), with the pattern's number and colours under it.
 
-import { COLORS, type Color, PATTERNS } from "./data.ts";
 import { type Area, type Hint, nearestIn } from "./hint.ts";
 import { lookHere } from "./picture.ts";
 import { drawPreview } from "./preview.ts";
 import { PLACED } from "./scene/places.ts";
-import { sceneOf, TALL } from "./scenes.ts";
-import { OPENINGS, type Opening, SECTIONS } from "./sections.ts";
-import { type Home, homesOf, type Scheme } from "./theme.ts";
+import { TALL } from "./scenes.ts";
+import type { Layout, Opening, Page } from "./sections.ts";
+import type { Home, Scheme } from "./theme.ts";
 
 /** A page's size in mm. */
 export const PAGE = { width: 105, height: 148 } as const;
 
 /** Where a page shows a pattern, in mm from its upper left: a press there wears it. */
-export type Spot = {
-	readonly pattern: number;
+export type Spot = Page & {
 	readonly x: number;
 	readonly y: number;
 	readonly w: number;
@@ -32,19 +30,22 @@ export const BOARD = "#f4f3f1";
 const INK = "#26262a";
 const EN = 'Optima, Candara, "Gill Sans", "Noto Sans", sans-serif';
 
-/** What the pages wear: the pattern sealed, and the theme the previews are in. */
-export type Dress = { readonly worn: number; readonly scheme: Scheme };
+/** What is printed: the book as it is laid out, the pattern sealed, the theme the previews are in, and the empty page's words. */
+export type Dress = {
+	readonly layout: Layout;
+	readonly worn: number;
+	readonly scheme: Scheme;
+	readonly blank: readonly string[];
+};
 
-/** The pictures of Pi Roam that are there, by pattern. */
-export type Pictures = ReadonlyMap<number, CanvasImageSource>;
+/** The pictures of Pi Roam that are there, by what they show (`shownOn`). */
+export type Pictures = ReadonlyMap<string, CanvasImageSource>;
+
+/** What a page's picture shows: a pattern of one's own gets another one with each other colour. */
+export const shownOn = ({ pattern, scene, outfit }: Page): string => `${pattern} ${scene} ${outfit?.colors}`;
 
 /** What the cover wears while the page wears nothing. */
 const PLAIN = ["#c65f10", "#f9b900", "#008c86", "#c9b896", "#006c92"];
-
-export const colorsOf = (pattern: number): readonly Color[] =>
-	(PATTERNS[pattern - 1] ?? []).map((color) => COLORS[color]!);
-
-export const hexesOf = (pattern: number): readonly string[] => colorsOf(pattern).map(([hex]) => hex);
 
 /** A page's preview; what is left of its spot is the line with its number and colours. */
 export const PREVIEW = { width: 88, height: 88 * TALL } as const;
@@ -55,8 +56,8 @@ const FOOT = { top: 4, height: 8, number: 13, seal: 10, gap: 1.1, corner: 0.9 } 
 export type Swatch = Pick<Spot, "x" | "y" | "w" | "h">;
 
 /** Where a pattern's colours lie on its page, in its order: the chips that fly off when it is worn. */
-export function chipsOf({ pattern, x, y, w }: Spot): readonly Swatch[] {
-	const { length } = hexesOf(pattern);
+export function chipsOf({ outfit, x, y, w }: Spot): readonly Swatch[] {
+	const length = outfit?.colors.length ?? 0;
 	const wide = (w - FOOT.number - FOOT.seal - FOOT.gap * (length - 1)) / length;
 	return Array.from({ length }, (_, at) => ({
 		x: x + FOOT.number + at * (wide + FOOT.gap),
@@ -77,19 +78,20 @@ export function chipAt(spot: Spot, x: number, y: number): number | undefined {
 
 /** Where colour `at` goes on the preview of `spot`, in mm of the page: it runs there from its chip. */
 export function hintOf(spot: Spot, at: number, look: keyof typeof PLACED): Hint | undefined {
-	const colors = hexesOf(spot.pattern);
+	if (spot.outfit === undefined) return undefined;
+	const { colors, homes } = spot.outfit;
 	const color = colors[at];
-	const home = homesOf(colors)[at];
+	const home = homes[at];
 	const chip = chipsOf(spot)[at];
 	if (color === undefined || home === undefined || chip === undefined) return undefined;
-	const placed = PLACED[look][sceneOf(spot.pattern, colors.length)];
+	const placed = PLACED[look][spot.scene];
 	const areasIn = (of: Home): readonly Area[] =>
 		(placed[of] ?? []).map(([x, y, w, h, corner]) => ({
 			box: { x: spot.x + x * spot.w, y: spot.y + y * spot.w, w: w * spot.w, h: h * spot.w },
 			corner: corner * spot.w,
 		}));
 	const page: Area = { box: { x: spot.x, y: spot.y, w: spot.w, h: PREVIEW.height }, corner: 0 };
-	const others = homesOf(colors).flatMap((other) => (other === "page" ? [] : areasIn(other)));
+	const others = homes.flatMap((other) => (other === "page" ? [] : areasIn(other)));
 	const [sidebar] = areasIn("sidebar");
 	const own = home === "page" ? [page] : areasIn(home);
 	// A part this scene doesn't show: the colour's band down the sidebar's edge is what there is of it.
@@ -122,17 +124,16 @@ export function onPreview(pen: Pen, { x, y, w }: Spot, draw: (view: Swatch) => v
 }
 
 /** The pattern page `side` of `opening` shows, if any, and where: a little out of the gutter, where the leaf bends. */
-export function spotOf(opening: number, side: Side): Spot | undefined {
-	const shown = OPENINGS[opening];
-	const pattern = shown?.kind === "patterns" ? shown.patterns[side === "left" ? 0 : 1] : undefined;
-	return pattern === undefined
+export function spotOf(layout: Layout, opening: number, side: Side): Spot | undefined {
+	const page = layout.pagesOf(opening)[side === "left" ? 0 : 1];
+	return page === undefined
 		? undefined
-		: { pattern, x: side === "left" ? 7 : 10, y: 13, w: PREVIEW.width, h: PREVIEW.height + FOOT.top + FOOT.height };
+		: { ...page, x: side === "left" ? 7 : 10, y: 13, w: PREVIEW.width, h: PREVIEW.height + FOOT.top + FOOT.height };
 }
 
-/** The pattern in sight on page `side` of `opening`: its own, or what shows through the paper from overleaf. */
-export const seenOn = (opening: number, side: Side): number | undefined =>
-	(spotOf(opening, side) ?? spotOf(...overleaf(opening, side)))?.pattern;
+/** What is in sight on page `side` of `opening`: its own pattern, or what shows through the paper from overleaf. */
+export const seenOn = (layout: Layout, opening: number, side: Side): Spot | undefined =>
+	spotOf(layout, opening, side) ?? spotOf(layout, ...overleaf(opening, side));
 
 /** The page on the other side of the leaf. */
 const overleaf = (opening: number, side: Side): readonly [opening: number, side: Side] =>
@@ -181,15 +182,41 @@ function seal(pen: Pen, x: number, y: number) {
 	pen.restore();
 }
 
-function drawPattern(pen: Pen, spot: Spot, { worn, scheme }: Dress, pictures: Pictures) {
-	const { pattern, x, y, w } = spot;
-	const colors = hexesOf(pattern);
-	const picture = pictures.get(pattern);
+/** The page that waits for a pattern: where one would be is a dashed frame, with what to do in it. */
+function drawEmpty(pen: Pen, { x, y, w }: Spot, [title, ...lines]: readonly string[]) {
+	pen.strokeStyle = "#8f8f99";
+	pen.lineWidth = 0.35;
+	pen.setLineDash([2.2, 1.6]);
+	pen.beginPath();
+	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
+	pen.stroke();
+	pen.setLineDash([]);
+	const middle = { x: x + w / 2, y: y + PREVIEW.height / 2 };
+	pen.lineWidth = 0.9;
+	pen.beginPath();
+	pen.moveTo(middle.x - 6, middle.y - 17);
+	pen.lineTo(middle.x + 6, middle.y - 17);
+	pen.moveTo(middle.x, middle.y - 23);
+	pen.lineTo(middle.x, middle.y - 11);
+	pen.stroke();
+	text(pen, title ?? "", middle.x, middle.y + 3, 7, { align: "center", width: w - 8 });
+	for (const [at, line] of lines.entries())
+		text(pen, line, middle.x, middle.y + 13 + at * 6.4, 4.4, { align: "center", color: "#55555e", width: w - 8 });
+}
+
+function drawPattern(pen: Pen, spot: Spot, { worn, scheme, blank }: Dress, pictures: Pictures) {
+	const { pattern, label, outfit, scene, x, y, w } = spot;
+	if (outfit === undefined) {
+		drawEmpty(pen, spot, blank);
+		return;
+	}
+	const { colors } = outfit;
+	const picture = pictures.get(shownOn(spot));
 	pen.save();
 	pen.beginPath();
 	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
 	pen.clip();
-	if (picture === undefined) drawPreview(pen, sceneOf(pattern, colors.length), lookHere(), colors, scheme, x, y, w);
+	if (picture === undefined) drawPreview(pen, scene, lookHere(), outfit, scheme, x, y, w);
 	else pen.drawImage(picture, x, y, w, PREVIEW.height);
 	pen.restore();
 	// A light page would end in the paper without an edge.
@@ -199,7 +226,7 @@ function drawPattern(pen: Pen, spot: Spot, { worn, scheme }: Dress, pictures: Pi
 	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
 	pen.stroke();
 	const foot = y + PREVIEW.height + FOOT.top;
-	text(pen, String(pattern).padStart(3, "0"), x, foot + 5.9, 5.2, { color: "#55555e", spacing: 0.2 });
+	text(pen, label, x, foot + 5.9, 5.2, { color: "#55555e", spacing: 0.2 });
 	for (const [at, chip] of chipsOf(spot).entries()) {
 		pen.fillStyle = colors[at]!;
 		pen.beginPath();
@@ -215,9 +242,9 @@ function drawPattern(pen: Pen, spot: Spot, { worn, scheme }: Dress, pictures: Pi
 }
 
 /** The thumb index: a little flag for each section so far, the one shown the longest. */
-function drawIndex(pen: Pen, { section }: Extract<Opening, { kind: "patterns" }>) {
-	const here = SECTIONS.indexOf(section);
-	for (const [at, { tab }] of SECTIONS.entries()) {
+function drawIndex(pen: Pen, { section }: Extract<Opening, { kind: "patterns" }>, { sections }: Layout) {
+	const here = sections.indexOf(section);
+	for (const [at, { tab }] of sections.entries()) {
 		if (at > here) break;
 		pen.fillStyle = tab;
 		pen.fillRect(at * 0.55, 5.4 + (at % 2) * 0.35, at === here ? 6.5 : 0.55, 3);
@@ -245,10 +272,10 @@ function drawEnd(pen: Pen) {
 }
 
 function drawSide(pen: Pen, opening: number, side: Side, dress: Dress, pictures: Pictures) {
-	const shown = OPENINGS[opening];
-	const spot = spotOf(opening, side);
+	const shown = dress.layout.openings[opening];
+	const spot = spotOf(dress.layout, opening, side);
 	if (spot !== undefined) drawPattern(pen, spot, dress, pictures);
-	if (shown?.kind === "patterns" && side === "left") drawIndex(pen, shown);
+	if (shown?.kind === "patterns" && side === "left") drawIndex(pen, shown, dress.layout);
 	else if (shown?.kind === "title" && side === "right") drawTitle(pen);
 	else if (shown?.kind === "end" && side === "left") drawEnd(pen);
 }
@@ -274,7 +301,7 @@ export function drawPage(
 ): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
 	// Beside the first page and the last one there is no paper but the cover.
-	const [first, last] = [opening === 0 && side === "left", opening === OPENINGS.length - 1 && side === "right"];
+	const [first, last] = [opening === 0 && side === "left", opening === dress.layout.last && side === "right"];
 	if (first || last) {
 		pen.fillStyle = BOARD;
 		pen.fillRect(0, 0, PAGE.width, PAGE.height);
@@ -282,7 +309,7 @@ export function drawPage(
 	}
 	// The paper is thin: on a page without a preview, whose colours it would change, the other side of the leaf shows
 	// through, faintly and mirrored.
-	if (spotOf(opening, side) === undefined) {
+	if (spotOf(dress.layout, opening, side) === undefined) {
 		pen.save();
 		pen.globalAlpha = 0.05;
 		pen.translate(PAGE.width, 0);
@@ -295,10 +322,9 @@ export function drawPage(
 }
 
 /** The front cover: the booklet's name over a page of Pi Roam in plain blocks, in the colours the page wears. */
-export function drawCover(worn: number, scale: number): HTMLCanvasElement {
+export function drawCover({ layout, worn }: Dress, scale: number): HTMLCanvasElement {
 	const { canvas, pen } = sheet(scale);
-	const own = hexesOf(worn);
-	const colors = own.length === 0 ? PLAIN : own;
+	const colors = layout.pageOf(worn)?.outfit?.colors ?? PLAIN;
 	pen.fillStyle = BOARD;
 	pen.fillRect(0, 0, PAGE.width, PAGE.height);
 	text(pen, "Color", 12, 27, 13, { width: 81 });

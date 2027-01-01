@@ -359,8 +359,18 @@ function dressed(color: Lch, scheme: Scheme, roles: Roles): Dressed & { readonly
 	return { ground, scheme: own, values: valuesOn(ground, own, roles) };
 }
 
+/** The looks of the outfits about: each takes a few ms to work out, and is asked for by page, field and style sheet. */
+const looks = new WeakMap<Outfit, Partial<Record<Scheme, Look>>>();
+
 /** How the page looks in `scheme`, wearing `outfit`. */
 export function lookOf(outfit: Outfit, scheme: Scheme): Look {
+	const known = looks.get(outfit);
+	const look = known?.[scheme] ?? made(outfit, scheme);
+	looks.set(outfit, { ...known, [scheme]: look });
+	return look;
+}
+
+function made(outfit: Outfit, scheme: Scheme): Look {
 	const roles = rolesOf(outfit);
 	const { paper, second, ink } = roles;
 	const page =

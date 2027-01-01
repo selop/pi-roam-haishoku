@@ -4,7 +4,6 @@
 
 import { arr, method, obj, oneOf, Server, str } from "@earendil-works/pi-roam/v1";
 import { colorsPlugin } from "./plugin.ts";
-import { OPENINGS, openingOf } from "./sections.ts";
 
 /** Every scene, and how wide its window is laid out: a page of many parts needs room, one of few has larger words. */
 export const SCENES = {
@@ -34,13 +33,9 @@ const BY_COLORS: readonly (readonly [SceneName, SceneName])[] = [
 	["studio", "wall"],
 ];
 
-/** The scene for `pattern` of `count` colours: never the one on the page across, and the other way round overleaf. */
-export function sceneOf(pattern: number, count: number): SceneName {
-	const opening = openingOf(pattern);
-	const shown = OPENINGS[opening];
-	const side = shown?.kind === "patterns" ? shown.patterns.indexOf(pattern) : 0;
-	return BY_COLORS[Math.min(BY_COLORS.length - 1, Math.max(0, count - 3))]![(opening + side) % 2]!;
-}
+/** The scene for a pattern of `count` colours; the one on the page across has another `turn`, and so has the one overleaf. */
+export const sceneOf = (count: number, turn: number): SceneName =>
+	BY_COLORS[Math.min(BY_COLORS.length - 1, Math.max(0, count - 3))]![turn % 2]!;
 
 /** The two looks a page can have: Pi Roam's own, and Ultimate's. */
 export const LookName = oneOf("plain", "ultimate");

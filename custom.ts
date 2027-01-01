@@ -7,6 +7,10 @@ import { lookOf, type Outfit, ordered, own, printed } from "./theme.ts";
 
 const printedHexes: readonly (readonly string[])[] = PATTERNS.map((colors) => colors.map((color) => COLORS[color]![0]));
 
+/** The English names of the colours of pattern `number` of the book. */
+export const namesOf = (number: number): readonly string[] =>
+	(PATTERNS[number - 1] ?? []).map((color) => COLORS[color]![3]);
+
 const outfits = new Map<number, Outfit>();
 
 /** Pattern `number` of the book as it is worn; none for a number the book doesn't have. */
@@ -21,8 +25,14 @@ export function bookOutfit(number: number): Outfit | undefined {
 /** What a new pattern of one's own is made from. */
 export type Start = { readonly colors: readonly string[]; readonly like: number };
 
+const ownOutfits = new WeakMap<Start, Outfit>();
+
 /** One's own pattern as it is worn. */
-export const ownOutfit = ({ colors, like }: Start): Outfit => own(colors, bookOutfit(like));
+export function ownOutfit(start: Start): Outfit {
+	const outfit = ownOutfits.get(start) ?? own(start.colors, bookOutfit(start.like));
+	ownOutfits.set(start, outfit);
+	return outfit;
+}
 
 /** The colours of pattern `number` of the book, each at the part it dresses there. */
 export function copyOf(number: number): Start {

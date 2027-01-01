@@ -9,10 +9,11 @@ import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 import { flightOf, type Throw } from "./flight.ts";
 import type { Point } from "./flood.ts";
-import { hexesOf } from "./pages.ts";
+import { outfitOf, useKept, useMine } from "./mine.ts";
 import { Worn } from "./preferences.ts";
 import { REMEMBERED } from "./remembered.ts";
 import "./reveal.css";
+import { isPrinted } from "./sections.ts";
 import { type Scheme, styleOf } from "./theme.ts";
 
 export const lessMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -52,8 +53,8 @@ function sheet(): CSSStyleSheet {
 let dressed: string | undefined;
 
 function dress(pattern: number): void {
-	const colors = hexesOf(pattern);
-	const css = colors.length === 0 ? "" : styleOf(colors);
+	const outfit = outfitOf(pattern);
+	const css = outfit === undefined ? "" : styleOf(outfit);
 	// The preference comes back while a pattern is on its way: the same again would hold it up.
 	if (css === dressed) return;
 	dressed = css;
@@ -103,9 +104,9 @@ async function dressFrom(pattern: number, from: Point | Throw): Promise<void> {
 		return;
 	}
 	const root = document.documentElement;
-	const flies = "chips" in from;
-	root.dataset.wearing = flies ? "flies" : "spreads";
-	const fly = flies ? flightOf(hexesOf(pattern), from) : undefined;
+	const outfit = outfitOf(pattern);
+	const fly = outfit !== undefined && "chips" in from ? flightOf(outfit, from) : undefined;
+	root.dataset.wearing = fly === undefined ? "spreads" : "flies";
 	const transition = document.startViewTransition(() => {
 		// Called also when a later pick has ended it.
 		if (mine === latest) dress(pattern);
@@ -129,18 +130,30 @@ async function dressFrom(pattern: number, from: Point | Throw): Promise<void> {
 
 const CURRENT = ["current"] as const;
 
-/** Whether the person's pattern is known yet; until then it reads as none. */
-export const useWornKnown = (): boolean => useHeld(MyPreferences, { key: Worn.name }, CURRENT).kind === "ready";
-
-/** For the page's life: it wears the person's pattern, once that is known. */
-export function WearingHold() {
+/**
+ * The pattern the person's pages wear, 0 for none; `undefined` until it is known, with its colours if it is one of their
+ * own. One that is gone is none.
+ */
+export function useWorn(): number | undefined {
 	const [worn] = usePreference(Worn);
-	const known = useWornKnown();
+	const known = useHeld(MyPreferences, { key: Worn.name }, CURRENT).kind === "ready";
+	const mine = useMine();
+	if (!known) return undefined;
+	if (worn === 0 || isPrinted(worn)) return worn;
+	return mine && (mine.some(({ pattern }) => pattern === worn) ? worn : 0);
+}
+
+/** For the page's life: it wears the person's pattern, once that is known, and follows one of their own as it changes. */
+export function WearingHold() {
+	useKept();
+	const mine = useMine();
+	const worn = useWorn();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `mine` has the colours of what is worn
 	useLayoutEffect(() => {
-		if (!known) return;
+		if (worn === undefined) return;
 		preferred = worn;
 		follow();
-	}, [known, worn]);
+	}, [worn, mine]);
 	return null;
 }
 
@@ -149,7 +162,8 @@ export function WearingHold() {
  * Answers whether it is another one than was picked last.
  */
 export function useWearing() {
-	const [worn, set] = usePreference(Worn);
+	const [, set] = usePreference(Worn);
+	const worn = useWorn() ?? 0;
 	const { overlap, error } = useAction();
 	const wear = useCallback(
 		(pattern: number, from: Point | Throw): boolean => {
