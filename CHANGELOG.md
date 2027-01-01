@@ -18,6 +18,8 @@
 - Pages of up to four parts in the booklet, the richer the more colours a pattern has.
 - A pattern dresses more of the page the more colours it has: messages, changes, terminals, files, the message box.
 - The booklet grows out of the swatch, or whatever opened it, and glides to its place while its cover opens.
+- Everything on the booklet can be pressed while colours fly: ×, Take it off, another pattern, a section, a page. The
+  pattern picked last is the one worn and kept, however quickly it follows another.
 - Take it off and × float beside the open book, just off its upper right corner; on a phone just above it.
   They are round now, and the first shows the colors it takes off.
 - The pattern shows whole down the sidebar's edge, also beside projects and in a phone's drawer.

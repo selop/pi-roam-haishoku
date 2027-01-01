@@ -66,7 +66,7 @@
 	view-transition-name: none !important;
 }
 
-/* The booklet can be pressed all the while. */
+/* The booklet can be pressed all the while, with the help of press.ts. */
 :root[data-wearing]::view-transition {
 	pointer-events: none;
 }
