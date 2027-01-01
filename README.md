@@ -16,7 +16,7 @@ it: the sidebar, the buttons, the links, the code.
   what it dresses, on the preview and on your page behind the book, and the rest steps back. A part you haven't open
   lights up on the preview only. This needs a mouse.
 - **Turn a page:** press beside a preview, drag the leaf, use ← and →, or the arrows below the book. The months and
-  sections below riffle straight to theirs.
+  times of day below riffle straight to theirs.
 - **Wear a pattern:** press its preview, or its number below the book. Its colours lift off the page, fly over as drops
   and flood what each of them dresses, while the book steps back to let you see. The seal 着 marks it. **Take it off**
   gives Pi Roam's own colours back.
@@ -54,13 +54,15 @@ A colour whose part isn't in sight when you wear the pattern runs over the page 
 Numbers, colours and names are those [Shikifu Codex](https://shikifucodex.com) transcribed from the printed book
 (Seigensha, 2020), by way of [sanzo-wada-colors](https://github.com/estevesjh/sanzo-wada-colors). Shikifu Codex names no
 license for its data: ask before you publish this plugin. Eleven patterns were compared with the
-[publisher's pictures](https://en.seigensha.com/books/978-4-86152-772-2/), all alike. Those pictures show 150 and 151
-among the carpets, where the data has them among the clothes, so that section begins at 150 here; where it does in the
-book isn't checked.
+[publisher's pictures](https://en.seigensha.com/books/978-4-86152-772-2/), all alike.
+
+Patterns 1 to 72 are under their months as in the printed book. Those from 73 on are this plugin's own order: sorted by eye
+into six times of day, pale ones under Dawn, fresh greens and blues under Morning, bright ones under Noon, reds and oranges
+under Sunset, muted ones under Dusk, black with deep colours under Night. The lists are in `sections.ts`.
 
 The booklet keeps the manner of a small Japanese colour book: paper, a thumb index, a seal. What stands on its cover and
 pages is Pi Roam and this plugin's own; the printed book's pages and pictures aren't reproduced. The patterns, their numbers and the
-sections with their order still come from it, so what is said above about the license holds as before.
+months with their order still come from it, so what is said above about the license holds as before.
 
 ## How it works
 

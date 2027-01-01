@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- After the months come six times of day, Dawn to Night, in place of Kimono to Others: each has the patterns that look
+  like it, so their numbers no longer run in order there.
 - Wear a pattern, and each of its colours lifts off the page of the booklet, flies onto Pi Roam as a drop and floods the
   part it dresses: the sidebar, the messages, the terminals, the page. The booklet steps back meanwhile.
 - The colours on a page of the booklet are larger, and rise off the paper under a pointer.

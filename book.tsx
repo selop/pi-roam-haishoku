@@ -290,11 +290,11 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					</IconButton>
 				</div>
 				<nav aria-label={t("sections")} className={styles.sections} ref={sections}>
-					{SECTIONS.map(({ key, first, tab }, at) => (
+					{SECTIONS.map(({ key, patterns, tab }, at) => (
 						<button
 							aria-current={at === section}
 							key={key}
-							onClick={() => turnTo(openingOf(first))}
+							onClick={() => turnTo(openingOf(patterns[0]!))}
 							style={{ borderTopColor: tab }}
 							type="button"
 						>
