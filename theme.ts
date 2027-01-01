@@ -186,10 +186,10 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 	// The button is the colour as printed, unless it would vanish in the page: then a step out of it.
 	const fill = contrast(leadHex, ground) >= 1.45 ? leadHex : readable(leadHex, [ground], 1.45);
 	const label = inkOn(fill);
-	const filled = lch(fill);
-	const pressed = (by: number) => {
-		const l = filled.l + (label === "#ffffff" ? -by : by);
-		return hex({ ...filled, l });
+	/** A button's colour `by` further from its label. */
+	const pressed = (by: number, button = fill) => {
+		const filled = lch(button);
+		return hex({ ...filled, l: filled.l + (label === "#ffffff" ? -by : by) });
 	};
 	/** A button that says a state shares its label's colour with the others. */
 	const said = (hue: number) => readable(hex({ l: 0.55, c: 0.16, h: hue }), [label], 4.5);
@@ -234,13 +234,21 @@ function valuesOn(ground: string, scheme: Scheme, { ink, lead, leadHex, hues }: 
 		"--semantic-color-background-fill-primary-information": fill,
 		"--semantic-color-background-fill-primary-information-hover": pressed(0.035),
 		"--semantic-color-background-fill-primary-information-active": pressed(0.07),
-		"--semantic-color-background-fill-primary-negative": said(STATES.error),
-		"--semantic-color-background-fill-primary-positive": said(STATES.success),
-		"--semantic-color-background-fill-primary-warning": said(STATES.warning),
+		...Object.fromEntries(
+			Object.entries({
+				negative: said(STATES.error),
+				positive: said(STATES.success),
+				warning: said(STATES.warning),
+				neutral: readable(hex({ ...base, l: 0.55 }), [label], 4.5),
+			}).flatMap(([name, color]) => [
+				[`--semantic-color-background-fill-primary-${name}`, color],
+				[`--semantic-color-background-fill-primary-${name}-hover`, pressed(0.035, color)],
+				[`--semantic-color-background-fill-primary-${name}-active`, pressed(0.07, color)],
+			]),
+		),
 		"--semantic-color-background-fill-selected": fill,
 		"--semantic-color-background-fill-selected-hover": pressed(0.035),
 		"--semantic-color-background-fill-selected-active": pressed(0.07),
-		"--semantic-color-background-fill-primary-neutral": readable(hex({ ...base, l: 0.55 }), [label], 4.5),
 		...Object.fromEntries(
 			Object.entries({
 				information: brand,

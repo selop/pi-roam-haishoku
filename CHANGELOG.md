@@ -34,6 +34,8 @@
 - The pattern shows whole down the sidebar's edge, also beside projects and in a phone's drawer.
 - In Ultimate's list of projects the count badges wear the pattern, and names and initials read in every one.
 - On a phone the booklet's swatch, behind your initial in Ultimate's title bar, says what it is.
+- A filled button that deletes or confirms keeps a readable label under the pointer. The booklet lets go of a page wherever
+  the pointer is released, ignores a second finger, and comes back after the browser lost the graphics card.
 
 ## [0.1.0]
 
