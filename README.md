@@ -22,7 +22,7 @@ it: the sidebar, the buttons, the links, the code.
   gives Pi Roam's own colours back.
 - It is yours alone, on all your devices, and goes with your theme: light, dark or the device's.
 - With less motion asked for by the device, the book is there at once, pages change without turning and
-  a pattern without flying. Without WebGL
+  a pattern without flying; a page's picture only fades in, quickly. Without WebGL
   there are no pages and so no previews; the buttons below the book stay, and the page behind them wears what you press.
 
 ## What the colours do
@@ -68,21 +68,30 @@ months with their order still come from it, so what is said above about the lice
 
 `theme.ts` makes a style sheet for Pi Roam's design tokens and Ultimate's from a pattern; `wearing.ts` puts it on the
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
-the book in three.js, `origin.ts` where it comes from, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it.
+the book in three.js, `origin.ts` where it comes from, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it and
+`paper.ts` how a new print comes up.
 
 A pattern comes onto the page in a view transition: the page as it was lies under the page as it will be. `flight.ts`
 flies the drops from the chips to the parts `theme.ts` names, on two canvases of the booklet, the ink below the book and the
 drops above it; `flood.ts` cuts the new page to where the ink has been. All that changes from frame to frame is that one
 cut and those canvases, so it stays smooth on a full page. The seal is printed once all has landed.
+Browsers pass no press to what a view transition shows; `press.ts` hands those on to the booklet's buttons and its book.
 
 `hint.ts` lights up what the colour under the pointer dresses. On your page it finds the parts by the selectors of
 `theme.ts`; on a preview, a picture, by `scene/places.ts`.
 
 `scenes.ts` says which pattern is on which of the recorded pages in `scene/`; the server gives them out as the booklet
 opens. `picture.ts` has the browser lay one out in the very style sheet `theme.ts` gives the real page, as an SVG picture
-that goes onto the leaf. That takes about 80 ms a page, over a few frames, so it waits until the book lies still, and the
-pages next to the open ones are made ahead. Until one is there, and on leaves that fly past, `preview.ts` draws plain
-shapes. three.js comes with every page's first load, as a plugin's page code can't be loaded later.
+that goes onto the leaf. That takes about 80 ms a page, over a few frames, so it waits until the book lies still; the next
+two openings the way you leaf and the one behind are made ahead. Until one is there, and on leaves that fly past,
+`preview.ts` draws plain shapes, where `scene/places.ts` has the parts of the picture.
+
+A page in sight never changes at once: whatever is printed on it anew, its picture, the seal or the other scheme, is made
+whole beside the old print and comes up through it like ink, both pages together, in less than half a second;
+between light and dark, and with less motion, evenly. The graphics
+card mixes the two. No picture is made meanwhile, as that would hold it up.
+
+three.js comes with every page's first load, as a plugin's page code can't be loaded later.
 
 ## The scenes
 
