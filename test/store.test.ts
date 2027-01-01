@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { AllPeople, BACKGROUND_CONTEXT as context, type PiRoamPrincipal, until } from "@earendil-works/pi-roam/v1";
+import {
+	AllPeople,
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type PiRoamPrincipal,
+	until,
+} from "@earendil-works/pi-roam/v1";
 import { owner, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { OwnStore } from "../own.server.ts";
 import { LIMIT, type OwnPattern, OwnPatterns } from "../own.ts";
