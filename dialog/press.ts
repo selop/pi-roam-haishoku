@@ -29,8 +29,6 @@ export function handPressesOn(dialog: HTMLDialogElement, book: () => HTMLCanvasE
 	};
 
 	const hand = (event: PointerEvent | MouseEvent) => {
-		// Those handed on come by here again.
-		if (!event.isTrusted) return;
 		if (event.type === "pointerdown") pressed = meant(event);
 		if (!strays(event)) return;
 		if (event.type === "mousedown") {

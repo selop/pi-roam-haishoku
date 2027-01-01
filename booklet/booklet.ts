@@ -454,7 +454,7 @@ export class Booklet {
 		this.#dress = dress;
 		this.#renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 		this.#renderer.shadowMap.enabled = true;
-		this.#renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+		this.#renderer.shadowMap.type = THREE.PCFShadowMap;
 
 		// A page lying flat shows its colours as they are: the lights add up to one there, less on a slope.
 		const sun = new THREE.DirectionalLight("#ffffff", Math.PI * 0.42);

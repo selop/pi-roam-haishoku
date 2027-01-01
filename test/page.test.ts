@@ -111,11 +111,8 @@ async function opened(t: TestContext, { still = false, plugins = [] as readonly 
 	// Also after a case that failed: what is left open would keep the run from ending.
 	t.after(async () => {
 		await page.close(context);
-		// A reload cuts off what the page was still fetching.
-		const errors = browser.errors.filter((error) => !error.startsWith("uncaught: TypeError: Failed to fetch"));
-		assert.deepEqual([...errors, ...server.errors], []);
+		assert.deepEqual([...browser.errors, ...server.errors], []);
 	});
-	browser.allowWarnings("useWorn reads the preference only to know that it is there");
 	const client = await server.client(page.as, context);
 	const features = [
 		{ name: "prefers-color-scheme", value: "light" },
@@ -342,6 +339,7 @@ it("finds each part of Pi Roam that a color is for, in a chat with its panes ope
 				return [part, ground ?? "nothing is at " + place];
 			}))`);
 
+	browser.allowWarnings("Pi Roam's own Changes pane reads `comments` and never uses it");
 	await openBeside("pi.vcs.changes");
 	await browser.type('[contenteditable][aria-label="Message"]', "Hello");
 	await browser.enter();

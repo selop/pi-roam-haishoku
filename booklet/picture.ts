@@ -20,6 +20,10 @@ export type Ask = <T>(call: (ctx: Ctx) => Promise<T>) => Promise<T>;
 /** The faces of `fonts` as the page has them, their files within. */
 async function facesOf(fonts: readonly string[]): Promise<string> {
 	const faces: Promise<string>[] = [];
+	let left = false;
+	addEventListener("pagehide", () => {
+		left = true;
+	});
 	for (const sheet of document.styleSheets)
 		for (const rule of sheet.cssRules) {
 			if (!(rule instanceof CSSFontFaceRule)) continue;
@@ -31,6 +35,11 @@ async function facesOf(fonts: readonly string[]): Promise<string> {
 			faces.push(
 				fetch(new URL(file, sheet.href ?? location.href))
 					.then((answer) => answer.arrayBuffer())
+					.catch((error) => {
+						// A page that is left, as by a reload, has its fetches cut off: no failure, and nobody waits any more.
+						if (left) return new Promise<never>(() => {});
+						throw error;
+					})
 					.then((font) => {
 						const source = `src:url(data:font/woff2;base64,${base64(new Uint8Array(font))});`;
 						return rule.cssText.replace(/src:[^;]+;/, source);
