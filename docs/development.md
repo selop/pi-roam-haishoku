@@ -9,6 +9,10 @@ pnpm run check
 pnpm test
 ```
 
+`test/page.test.ts` drives the real plugin in a headless Chrome or Chromium and fails without one: install one, or name its
+binary in `CHROMIUM_BIN`. It notices when Pi Roam renames a part of the page that a pattern dresses (`PLACES` in
+`theme.ts`), but not the names of Ultimate's.
+
 ## Where things are
 
 Nearly every file says at its top what it does. To start with: `web.tsx` is what Pi Roam loads on the page,
