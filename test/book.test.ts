@@ -10,7 +10,7 @@ import { PLACED } from "../scene/places.ts";
 import PLAIN from "../scene/plain.ts";
 import ULTIMATE from "../scene/ultimate.ts";
 import { SCENES, sceneOf } from "../scenes.ts";
-import { OPENINGS, openingOf } from "../sections.ts";
+import { OPENINGS, openingOf, SECTIONS, sectionAt } from "../sections.ts";
 import { homesOf, lookOf, type Scheme } from "../theme.ts";
 
 const hexes = (pattern: number) => PATTERNS[pattern - 1]!.map((color) => COLORS[color]![0]);
@@ -29,12 +29,21 @@ it("has the patterns the publisher's pictures of the book show", () => {
 	assert.equal(PATTERNS.length, 233);
 });
 
-it("shows every pattern once, in order", () => {
+it("shows every pattern once, the months in order and each time of day together", () => {
 	const shown = OPENINGS.flatMap((opening) => (opening.kind === "patterns" ? opening.patterns : []));
 	assert.deepEqual(
-		shown,
+		shown.toSorted((one, other) => one - other),
 		PATTERNS.map((_, at) => at + 1),
 	);
+	assert.deepEqual(
+		shown.slice(0, 72),
+		Array.from({ length: 72 }, (_, at) => at + 1),
+	);
+	for (const [at, { key, patterns }] of SECTIONS.entries()) {
+		const openings = patterns.map(openingOf);
+		for (const opening of openings) assert.equal(sectionAt(opening), at, key);
+		assert.equal(Math.max(...openings) - openings[0]! + 1, Math.ceil(patterns.length / 2), `${key}: one single page`);
+	}
 	assert.equal(openingOf(0), 1, "nothing worn: January");
 	assert.equal(openingOf(999), 1, "a pattern the book doesn't have");
 });
@@ -44,7 +53,7 @@ it("has every pattern on one page, where a press wears it", () => {
 		(spot) => spot !== undefined,
 	);
 	assert.deepEqual(
-		spots.map(({ pattern }) => pattern),
+		spots.map(({ pattern }) => pattern).toSorted((one, other) => one - other),
 		PATTERNS.map((_, at) => at + 1),
 	);
 	for (const { x, y, w, h } of spots)
