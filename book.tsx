@@ -21,6 +21,7 @@ import { PageHint } from "./hint.ts";
 import { messages } from "./messages.ts";
 import { takeOrigin } from "./origin.ts";
 import { colorsOf, hexesOf } from "./pages.ts";
+import { handPressesOn } from "./press.ts";
 import { OPENINGS, openingOf, SECTIONS, sectionAt } from "./sections.ts";
 import { lessMotion, settled, useScheme, useWearing, useWornKnown } from "./wearing.ts";
 
@@ -87,20 +88,24 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const [opening, setOpening] = useState(() => openingOf(worn));
 	const [picture, setPicture] = useState(true);
 	const [place, setPlace] = useState<ReturnType<typeof placeOf>>();
-	/** Lets the colours of `pattern` fly from `chips` onto the page, for which the book steps back. */
-	const fly = (pattern: number, chips: readonly Chip[]) => {
-		if (pattern === worn || ink.current === null || drops.current === null) return;
+	/** Wears `pattern`; once the page does, the book comes again if it had stepped back. */
+	const put = (pattern: number, from: Parameters<typeof wear>[1]) => {
+		if (!wear(pattern, from)) return;
 		hint.current?.stop();
-		wear(pattern, {
-			chips,
-			ink: ink.current,
-			drops: drops.current,
-			onLift: () => booklet.current?.stepBack(true),
-		});
 		const way = settled();
 		void way.then(() => {
 			// Another one may be on its way by now.
 			if (way === settled()) booklet.current?.stepBack(false);
+		});
+	};
+	/** Lets the colours of `pattern` fly from `chips` onto the page, for which the book steps back. */
+	const fly = (pattern: number, chips: readonly Chip[]) => {
+		if (ink.current === null || drops.current === null) return;
+		put(pattern, {
+			chips,
+			ink: ink.current,
+			drops: drops.current,
+			onLift: () => booklet.current?.stepBack(true),
 		});
 	};
 	/** Shows on the page behind what a colour dresses there. */
@@ -126,6 +131,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	useLayoutEffect(() => {
 		dialog.current?.showModal();
 	}, []);
+	useEffect(() => handPressesOn(dialog.current!, () => canvas.current), []);
 
 	useEffect(() => {
 		const { opening: at, worn: wearing, scheme: theme } = now.current;
@@ -210,7 +216,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 					<button
 						className={`${styles.control} ${styles.takeOff}`}
 						data-worn={worn !== 0}
-						onClick={(event) => wear(0, pointOf(event))}
+						onClick={(event) => put(0, pointOf(event))}
 						type="button"
 					>
 						<span aria-hidden="true" className={styles.swatch}>

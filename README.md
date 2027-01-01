@@ -72,6 +72,7 @@ A pattern comes onto the page in a view transition: the page as it was lies unde
 flies the drops from the chips to the parts `theme.ts` names, on two canvases of the booklet, the ink below the book and the
 drops above it; `flood.ts` cuts the new page to where the ink has been. All that changes from frame to frame is that one
 cut and those canvases, so it stays smooth on a full page. The seal is printed once all has landed.
+Browsers pass no press to what a view transition shows; `press.ts` hands those on to the booklet's buttons and its book.
 
 `hint.ts` lights up what the colour under the pointer dresses. On your page it finds the parts by the selectors of
 `theme.ts`; on a preview, a picture, by `scene/places.ts`.

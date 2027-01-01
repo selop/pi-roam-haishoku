@@ -73,8 +73,15 @@ function dress(pattern: number): void {
 /** The dressing under way: a later one ends it. */
 let latest = 0;
 let underway: Promise<unknown> = Promise.resolve();
-/** The pattern the page is to be dressed in once the browser has its picture of the old dress. */
-let awaited: number | undefined;
+/** The pattern last picked here, until it is on the page and saved: meanwhile the preference may still be an earlier one. */
+let picked: number | undefined;
+/** The person's pattern, once known. */
+let preferred: number | undefined;
+
+/** Dresses the page as the person prefers, unless a pick is on its way. */
+function follow(): void {
+	if (picked === undefined && preferred !== undefined) dress(preferred);
+}
 
 /** When the page is dressed and nothing of that moves any more. */
 export const settled = (): Promise<unknown> => underway;
@@ -90,19 +97,18 @@ function spread(from: Point): void {
 
 /** Dresses the page in `pattern`, whose colours fly over from the booklet or spread from a point of the window. */
 async function dressFrom(pattern: number, from: Point | Throw): Promise<void> {
+	const mine = ++latest;
 	if (lessMotion() || document.startViewTransition === undefined) {
 		dress(pattern);
 		return;
 	}
-	const mine = ++latest;
 	const root = document.documentElement;
 	const flies = "chips" in from;
 	root.dataset.wearing = flies ? "flies" : "spreads";
 	const fly = flies ? flightOf(hexesOf(pattern), from) : undefined;
-	awaited = pattern;
 	const transition = document.startViewTransition(() => {
-		if (awaited === pattern) awaited = undefined;
-		dress(pattern);
+		// Called also when a later pick has ended it.
+		if (mine === latest) dress(pattern);
 	});
 	let over = false;
 	const finished = transition.finished
@@ -131,31 +137,35 @@ export function WearingHold() {
 	const [worn] = usePreference(Worn);
 	const known = useWornKnown();
 	useLayoutEffect(() => {
-		// A pattern just picked is the preference before the browser has its picture of the old dress: not yet.
-		if (known && worn !== awaited) dress(worn);
+		if (!known) return;
+		preferred = worn;
+		follow();
 	}, [known, worn]);
 	return null;
 }
 
-/** The pattern worn (0: none), and how to wear another: shown at once, then saved; a refusal puts the old one back. */
+/**
+ * The pattern worn (0: none), and how to wear another: shown at once and saved meanwhile; a refusal puts the old one back.
+ * Answers whether it is another one than was picked last.
+ */
 export function useWearing() {
 	const [worn, set] = usePreference(Worn);
-	const action = useAction();
-	const { run } = action;
+	const { overlap, error } = useAction();
 	const wear = useCallback(
-		(pattern: number, from: Point | Throw) => {
-			if (pattern === worn) return;
+		(pattern: number, from: Point | Throw): boolean => {
+			if (pattern === (picked ?? worn)) return false;
+			picked = pattern;
 			underway = dressFrom(pattern, from);
-			run(async (ctx: Context) => {
-				try {
-					await set(pattern, ctx);
-				} catch (error) {
-					dress(worn);
-					throw error;
-				}
+			const mine = latest;
+			const saved = overlap((ctx: Context) => set(pattern, ctx));
+			void Promise.all([saved, underway]).then(() => {
+				if (mine !== latest) return;
+				picked = undefined;
+				follow();
 			});
+			return true;
 		},
-		[run, set, worn],
+		[overlap, set, worn],
 	);
-	return { worn, wear, error: action.error };
+	return { worn, wear, error };
 }
