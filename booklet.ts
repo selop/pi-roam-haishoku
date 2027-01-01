@@ -494,6 +494,8 @@ export class Booklet {
 		canvas.addEventListener("pointerup", this.#up);
 		canvas.addEventListener("pointercancel", this.#cancel);
 		canvas.addEventListener("pointerleave", this.#leave);
+		// After three.js, which listens first and makes everything anew.
+		canvas.addEventListener("webglcontextrestored", this.#restored);
 		this.#show();
 		this.#fit();
 	}
@@ -648,6 +650,7 @@ export class Booklet {
 		this.#canvas.removeEventListener("pointerup", this.#up);
 		this.#canvas.removeEventListener("pointercancel", this.#cancel);
 		this.#canvas.removeEventListener("pointerleave", this.#leave);
+		this.#canvas.removeEventListener("webglcontextrestored", this.#restored);
 		this.#dropChips();
 		for (const turn of this.#turns) turn.leaf.dispose();
 		this.#left.dispose();
@@ -905,6 +908,9 @@ export class Booklet {
 		if (this.#frame === 0) this.#frame = requestAnimationFrame(this.#draw);
 	}
 
+	/** The browser took the graphics card away, and it is back. */
+	readonly #restored = () => this.#wake();
+
 	readonly #draw = (now: number) => {
 		this.#frame = 0;
 		let moves = false;
@@ -1159,11 +1165,14 @@ export class Booklet {
 
 	readonly #down = (event: PointerEvent) => {
 		// A book on its way isn't turned: a double click on the swatch would hit it.
-		if (event.button !== 0 || this.#cover < 1) return;
+		if (!event.isPrimary || event.button !== 0 || this.#cover < 1) return;
 		this.#press = { x: event.clientX, y: event.clientY, side: this.#under(event)?.side, turn: undefined };
+		// So that it hears of the release wherever that is.
+		this.#canvas.setPointerCapture(event.pointerId);
 	};
 
 	readonly #move = (event: PointerEvent) => {
+		if (!event.isPrimary) return;
 		const box = this.#canvas.getBoundingClientRect();
 		if (!this.#still && event.pointerType === "mouse") {
 			this.#tilt.toX = ((event.clientX - box.left) / box.width - 0.5) * 0.09;
@@ -1186,7 +1195,6 @@ export class Booklet {
 			this.#land();
 			press.turn = this.#lift(this.#opening, this.#opening + (side === "right" ? 1 : -1), SHARP);
 			this.#show();
-			this.#canvas.setPointerCapture(event.pointerId);
 			this.#canvas.style.cursor = "grabbing";
 		}
 		// The whole way over is the width of the open book on the screen.
@@ -1233,6 +1241,7 @@ export class Booklet {
 	}
 
 	readonly #up = (event: PointerEvent) => {
+		if (!event.isPrimary) return;
 		const press = this.#press;
 		this.#press = undefined;
 		this.#canvas.style.cursor = "";
@@ -1253,7 +1262,8 @@ export class Booklet {
 		} else if (press.side !== undefined) this.turnTo(this.#opening + (press.side === "right" ? 1 : -1));
 	};
 
-	readonly #cancel = () => {
+	readonly #cancel = (event: PointerEvent) => {
+		if (!event.isPrimary) return;
 		if (this.#press?.turn !== undefined) this.#release(this.#press.turn, false);
 		this.#press = undefined;
 	};

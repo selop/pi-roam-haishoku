@@ -28,13 +28,13 @@ const GROUNDS = [
 ];
 const FILLS = [
 	"primary",
-	"primary-hover",
-	"primary-active",
+	"primary-information",
 	"primary-negative",
 	"primary-positive",
+	"primary-warning",
 	"primary-neutral",
 	"selected",
-];
+].flatMap((fill) => [fill, `${fill}-hover`, `${fill}-active`]);
 
 /** What is too faint to read in `outfit`, a line each. */
 export function faintIn(outfit: Outfit, scheme: Scheme): readonly string[] {
