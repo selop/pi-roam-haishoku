@@ -3,7 +3,7 @@
 
 /** What is missing at least of the window's height, in pixels, to be a keyboard. */
 const KEYBOARD = 120;
-/** With less than this left above it, in pixels, the fields go in one row, next to × (book.module.css). */
+/** With less than this left above it, in pixels, the fields go in one row, next to × (dialog.module.css). */
 const TIGHT = 288;
 /** How high that row is. What is said to be left can be less: Safari leaves room for a bar of its own. */
 const ROW = 54;

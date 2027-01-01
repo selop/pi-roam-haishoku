@@ -4,7 +4,7 @@
 import { BACKGROUND_CONTEXT, type Ctx } from "@earendil-works/pi-roam/v1";
 import { useAction, useHeld, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { bookOutfit, ownOutfit, type Start } from "./custom.ts";
+import { bookOutfit, ownOutfit, type Start } from "./outfits.ts";
 import { type OwnPattern, OwnPatterns } from "./own.ts";
 import type { Outfit } from "./theme.ts";
 

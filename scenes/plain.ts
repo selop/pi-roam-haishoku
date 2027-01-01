@@ -1,4 +1,4 @@
-// Pages of a throwaway Pi Roam, all they show made up: recorded by scene/record.js, not edited.
+// Pages of a throwaway Pi Roam, all they show made up: recorded by scenes/record.js, not edited.
 
 // biome-ignore format: a line for each part
 export default {

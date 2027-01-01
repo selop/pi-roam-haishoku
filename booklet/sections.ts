@@ -1,11 +1,11 @@
 // How the book is laid out: its sections, and which patterns each opening shows. Behind the printed ones come the person's
 // own, and an empty page for one more.
 
-import { bookOutfit, ownOutfit } from "./custom.ts";
-import { PATTERNS } from "./data.ts";
-import type { OwnPattern } from "./own.ts";
-import { type SceneName, sceneOf } from "./scenes.ts";
-import type { Outfit } from "./theme.ts";
+import { PATTERNS } from "../patterns/data.ts";
+import { bookOutfit, ownOutfit } from "../patterns/outfits.ts";
+import type { OwnPattern } from "../patterns/own.ts";
+import type { Outfit } from "../patterns/theme.ts";
+import { type SceneName, sceneOf } from "../scenes/scenes.ts";
 
 export type Section = {
 	/** What it is called on the page, in the page's language (`messages.ts`). */

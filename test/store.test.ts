@@ -9,8 +9,8 @@ import {
 	until,
 } from "@earendil-works/pi-roam/v1";
 import { owner, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
-import { OwnStore } from "../own.server.ts";
-import { LIMIT, type OwnPattern, OwnPatterns } from "../own.ts";
+import { OwnStore } from "../patterns/own.server.ts";
+import { LIMIT, type OwnPattern, OwnPatterns } from "../patterns/own.ts";
 import { colorsPlugin } from "../plugin.ts";
 import serverFacet from "../server.ts";
 

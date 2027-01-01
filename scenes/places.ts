@@ -1,8 +1,8 @@
 // Where the parts a pattern dresses are on the recorded scenes: x, y, width, height and rounding of each, in shares of the
-// scene's width. Measured by scene/measure.js, not edited.
+// scene's width. Measured by scenes/measure.js, not edited.
 
-import type { SceneName } from "../scenes.ts";
-import type { Home } from "../theme.ts";
+import type { Home } from "../patterns/theme.ts";
+import type { SceneName } from "./scenes.ts";
 
 type Place = readonly [x: number, y: number, w: number, h: number, corner: number];
 

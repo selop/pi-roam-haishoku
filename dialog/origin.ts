@@ -2,8 +2,8 @@
 // followed by Pi Roam, and one of its rows takes no press handler, so the presses on them are watched on the page.
 
 import { useEffect } from "react";
-import styles from "./book.module.css";
-import type { Point } from "./flood.ts";
+import type { Point } from "../wearing/flood.ts";
+import styles from "./dialog.module.css";
 
 let pressed: Point | undefined;
 

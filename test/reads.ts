@@ -1,7 +1,7 @@
 // Whether words read on a look: every text and icon on every ground a part of the page has, as WCAG AA asks of them.
 
-import { contrast, hex } from "../color.ts";
-import { lookOf, type Outfit, type Scheme } from "../theme.ts";
+import { contrast, hex } from "../patterns/color.ts";
+import { lookOf, type Outfit, type Scheme } from "../patterns/theme.ts";
 
 const WORDS = [
 	"--semantic-color-text-primary",

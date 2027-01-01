@@ -2,9 +2,9 @@
 // within an edge of its own, and what is around it steps back. Drawn alike on a page of the booklet (booklet.ts) and on
 // Pi Roam behind it (`PageHint`).
 
+import type { Outfit } from "../patterns/theme.ts";
 import { areasOf } from "./flight.ts";
 import { type Box, clamp, farOf, glide, type Point } from "./flood.ts";
-import type { Outfit } from "./theme.ts";
 
 export type Area = { readonly box: Box; readonly corner: number };
 

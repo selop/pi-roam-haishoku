@@ -4,19 +4,19 @@ The [MIT License](LICENSE) of this repository covers its code. The parts below a
 
 ## The color data
 
-The values, names and combinations in `data.ts` come from [Shikifu Codex](https://shikifucodex.com) by way of
+The values, names and combinations in `patterns/data.ts` come from [Shikifu Codex](https://shikifucodex.com) by way of
 [sanzo-wada-colors](https://github.com/estevesjh/sanzo-wada-colors), after Sanzo Wada's 配色事典. Shikifu Codex names no
 license for them, and the MIT License here doesn't cover them.
 
 ## The recorded pages
 
-`scene/plain.ts` and `scene/ultimate.ts` hold markup, style rules and icons recorded from Pi Roam and Ultimate, and
+`scenes/plain.ts` and `scenes/ultimate.ts` hold markup, style rules and icons recorded from Pi Roam and Ultimate, and
 `booklet.webp` on the branch `media`, the picture in the README, shows them. They stay under their own licenses:
 
 - **[Pi Roam](https://github.com/earendil-works/pi)** and its components, **Elanor**: MIT, Copyright (c) 2026 Earendil Inc.
-- **[Ultimate](https://github.com/HazAT/ultimate)** (`scene/ultimate.ts`): MIT, Copyright (c) 2026 Daniel Griesser.
+- **[Ultimate](https://github.com/HazAT/ultimate)** (`scenes/ultimate.ts`): MIT, Copyright (c) 2026 Daniel Griesser.
 - **Elanor's design tokens**: ISC, Copyright (c) 2026 Earendil Inc.
-- **[Lucide](https://lucide.dev)**, icons in `scene/ultimate.ts`: ISC, Copyright (c) 2026 Lucide Icons and Contributors.
+- **[Lucide](https://lucide.dev)**, icons in `scenes/ultimate.ts`: ISC, Copyright (c) 2026 Lucide Icons and Contributors.
 - **[Material Symbols](https://github.com/google/material-design-icons)**, icons, by way of Elanor Icons: Copyright Google
   LLC, [Apache License 2.0](licenses/Apache-2.0.txt).
 

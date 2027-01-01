@@ -1,5 +1,5 @@
-/* The booklet over the page (book.tsx) and its swatch in the title bar (web.tsx). Pi Roam's own tokens throughout, so it wears
- * what the page wears. */
+/* The booklet over the page (dialog.tsx) and its swatch in the title bar (web.tsx). Pi Roam's own tokens throughout, so it
+ * wears what the page wears. */
 
 .dialog {
 	position: fixed;
@@ -110,7 +110,7 @@
 	pointer-events: none;
 }
 
-/* Beside the open book's corner (book.tsx puts them there), without a book in the window's. The one that is always there
+/* Beside the open book's corner (dialog.tsx puts them there), without a book in the window's. The one that is always there
  * is next to the corner, the other one on its far side. */
 .controls {
 	position: absolute;

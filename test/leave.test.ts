@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { closeModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
-import { leave } from "../leave.ts";
+import { leave } from "../dialog/leave.ts";
 
 it("closes after a reload in WebKit, where the history's entries have lost their addresses", (t) => {
 	const page = new URL("http://pi/w/1?app=chat&modal=selop.color-combinations.book");

@@ -2,7 +2,7 @@
 // paint, long before the person's preference is known. A hint only; the preference replaces it (wearing.ts). The sheet is
 // a constructed one, as Pi Roam's content security policy refuses a `<style>` made by a script.
 
-import { colorsPlugin } from "./plugin.ts";
+import { colorsPlugin } from "../plugin.ts";
 
 /** Where its text is kept in the browser's storage, and the page's one sheet on `globalThis`. */
 export const REMEMBERED = colorsPlugin.id("style");

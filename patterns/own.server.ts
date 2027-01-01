@@ -22,9 +22,9 @@ import {
 	str,
 } from "@earendil-works/pi-roam/v1";
 import { PersonsRemoved } from "@earendil-works/pi-roam/v1/server";
-import { messages } from "./messages.ts";
+import { messages } from "../messages.ts";
+import { colorsPlugin } from "../plugin.ts";
 import { LIMIT, OwnPattern, OwnPatterns } from "./own.ts";
-import { colorsPlugin } from "./plugin.ts";
 
 const Kept = colorsPlugin.table("own", {
 	version: 1,

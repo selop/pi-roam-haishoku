@@ -2,6 +2,7 @@
 // drop, and runs over the part of the page it dresses (`homesOf`), with the page's new dress behind it. The new dress is
 // the live side of a view transition (wearing.ts); what shows of it is always bounded by a colour that hides the edge.
 
+import { type Home, type Outfit, PLACES } from "../patterns/theme.ts";
 import {
 	type Box,
 	type Circle,
@@ -14,7 +15,6 @@ import {
 	sharedOf,
 	uncovered,
 } from "./flood.ts";
-import { type Home, type Outfit, PLACES } from "./theme.ts";
 
 /** A colour as it lies in the booklet: its corners in the window. */
 export type Chip = readonly Point[];

@@ -2,9 +2,9 @@
 // plain shapes. They lie where the picture has them, so that nothing moves as it comes up in their place. Every colour is
 // the one `lookOf` gives the page in that pattern, on the part that has it there.
 
-import { PLACED } from "./scene/places.ts";
-import { SCENES, type SceneName, TALL } from "./scenes.ts";
-import { lookOf, type Outfit, type Scheme } from "./theme.ts";
+import { lookOf, type Outfit, type Scheme } from "../patterns/theme.ts";
+import { PLACED } from "../scenes/places.ts";
+import { SCENES, type SceneName, TALL } from "../scenes/scenes.ts";
 
 type Pen = CanvasRenderingContext2D;
 

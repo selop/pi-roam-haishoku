@@ -2,7 +2,7 @@
 // (`ORDER` in theme.ts), and the page of the book it was copied from.
 
 import { arr, int, method, obj, PersonId, Server, type Static, str } from "@earendil-works/pi-roam/v1";
-import { colorsPlugin } from "./plugin.ts";
+import { colorsPlugin } from "../plugin.ts";
 
 /** How many colours one has: the first three parts are always dressed, and there are seven. */
 export const FEWEST = 3;

@@ -1,13 +1,13 @@
 // The booklet's pages, drawn onto canvases in millimetres: a small Pi Roam on each, dressed in the page's pattern
 // (picture.ts, and preview.ts until that is there), with the pattern's number and colours under it.
 
-import { type Area, type Hint, nearestIn } from "./hint.ts";
+import type { Home, Scheme } from "../patterns/theme.ts";
+import { PLACED } from "../scenes/places.ts";
+import { TALL } from "../scenes/scenes.ts";
+import { type Area, type Hint, nearestIn } from "../wearing/hint.ts";
 import { lookHere } from "./picture.ts";
 import { drawPreview } from "./preview.ts";
-import { PLACED } from "./scene/places.ts";
-import { TALL } from "./scenes.ts";
 import type { Layout, Opening, Page } from "./sections.ts";
-import type { Home, Scheme } from "./theme.ts";
 
 /** A page's size in mm. */
 export const PAGE = { width: 105, height: 148 } as const;

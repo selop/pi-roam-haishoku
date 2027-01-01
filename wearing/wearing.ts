@@ -7,14 +7,14 @@ import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
+import { outfitOf, useKept, useMine } from "../patterns/own.web.ts";
 import { flightOf, type Throw } from "./flight.ts";
 import type { Point } from "./flood.ts";
-import { outfitOf, useKept, useMine } from "./mine.ts";
 import { Worn } from "./preferences.ts";
 import { REMEMBERED } from "./remembered.ts";
 import "./reveal.css";
-import { isPrinted } from "./sections.ts";
-import { type Scheme, styleOf } from "./theme.ts";
+import { isPrinted } from "../booklet/sections.ts";
+import { type Scheme, styleOf } from "../patterns/theme.ts";
 
 export const lessMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -136,7 +136,8 @@ const CURRENT = ["current"] as const;
  */
 export function useWorn(): number | undefined {
 	const [worn] = usePreference(Worn);
-	const known = useHeld(MyPreferences, { key: Worn.name }, CURRENT).kind === "ready";
+	const hold = useHeld(MyPreferences, { key: Worn.name }, CURRENT);
+	const known = hold.kind === "ready" && hold.held.data.current !== undefined;
 	const mine = useMine();
 	if (!known) return undefined;
 	if (worn === 0 || isPrinted(worn)) return worn;
