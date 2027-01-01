@@ -1,12 +1,12 @@
 # Working on the code
 
-Needs Node 26.15.1 or newer.
+Needs Node 26.15.1 or newer and pnpm.
 
 ```sh
-npm install --ignore-scripts
-npm run format
-npm run check
-npm test
+pnpm install --ignore-scripts
+pnpm run format
+pnpm run check
+pnpm test
 ```
 
 ## Where things are
