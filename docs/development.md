@@ -75,5 +75,13 @@ Ultimate 2027.1.4. They stay as they are when Pi Roam changes. To record them an
 For the present ones the sidebar was made narrower, and in Ultimate's the head of the side chat, one tab and a button
 were taken out for room.
 
-The markup, rules and icons in them are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser)
-and Google's Material Symbols (Apache 2.0).
+The markup, rules and icons in them are Pi Roam's, Ultimate's, Lucide's and Google's: `NOTICE.md` has their licenses.
+
+## How to release
+
+1. Raise the version in `package.json` and `plugin.json`: the two are equal. Below 1, a minor for anything new.
+2. Head the new entries in `CHANGELOG.md` with `## [<version>] - <date>`, short and for people who use the plugin: Pi
+   Roam's Plugins page shows them as "What's new". Older headings stay, as it finds by them what is new since a version.
+   An empty "Unreleased" above would show there too: add it with its first entry.
+3. Land that on `main`, where plugins installed without a version take their updates from.
+4. Tag the landed commit `v<version>`, push the tag, and make a GitHub release of it.
