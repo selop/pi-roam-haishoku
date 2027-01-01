@@ -1,19 +1,19 @@
-// What the page wears: one style sheet, made from a pattern's colours. A pattern picked in the booklet shows
-// at once, spreading from where it was pressed, and is then kept as the person's preference; every other page they have
-// open follows that preference.
+// What the page wears: one style sheet, made from a pattern's colours. A pattern picked in the booklet flies over colour
+// by colour (flight.ts), or spreads from where it was pressed, and is kept as the person's preference meanwhile; every
+// other page they have open follows that preference.
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
+import { flightOf, type Throw } from "./flight.ts";
+import type { Point } from "./flood.ts";
 import { hexesOf } from "./pages.ts";
 import { Worn } from "./preferences.ts";
 import { REMEMBERED } from "./remembered.ts";
 import "./reveal.css";
 import { type Scheme, styleOf } from "./theme.ts";
-
-type Point = { readonly x: number; readonly y: number };
 
 export const lessMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -48,9 +48,15 @@ function sheet(): CSSStyleSheet {
 	return made;
 }
 
+/** What is in the sheet, once the page itself put it there. */
+let dressed: string | undefined;
+
 function dress(pattern: number): void {
 	const colors = hexesOf(pattern);
 	const css = colors.length === 0 ? "" : styleOf(colors);
+	// The preference comes back while a pattern is on its way: the same again would hold it up.
+	if (css === dressed) return;
+	dressed = css;
 	sheet().replaceSync(css);
 	try {
 		localStorage.setItem(REMEMBERED, css);
@@ -64,27 +70,55 @@ function dress(pattern: number): void {
 	if (scheme === undefined) delete root.dataset.colorScheme;
 }
 
-/** Dresses the page in `pattern`, the new colours spreading from `from` over the old ones. */
-function dressFrom(pattern: number, from: Point): void {
+/** The dressing under way: a later one ends it. */
+let latest = 0;
+let underway: Promise<unknown> = Promise.resolve();
+/** The pattern the page is to be dressed in once the browser has its picture of the old dress. */
+let awaited: number | undefined;
+
+/** When the page is dressed and nothing of that moves any more. */
+export const settled = (): Promise<unknown> => underway;
+
+/** The new colours spreading from `from` over the old ones. */
+function spread(from: Point): void {
+	const far = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y));
+	document.documentElement.animate(
+		{ clipPath: [`circle(0 at ${from.x}px ${from.y}px)`, `circle(${far}px at ${from.x}px ${from.y}px)`] },
+		{ duration: 700, easing: "cubic-bezier(0.3, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+	);
+}
+
+/** Dresses the page in `pattern`, whose colours fly over from the booklet or spread from a point of the window. */
+async function dressFrom(pattern: number, from: Point | Throw): Promise<void> {
 	if (lessMotion() || document.startViewTransition === undefined) {
 		dress(pattern);
 		return;
 	}
+	const mine = ++latest;
 	const root = document.documentElement;
-	root.dataset.wearing = "";
-	const transition = document.startViewTransition(() => dress(pattern));
-	// A second pick cuts the first one's spreading short, which is no failure.
-	transition.ready.then(
-		() => {
-			const far = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y));
-			root.animate(
-				{ clipPath: [`circle(0 at ${from.x}px ${from.y}px)`, `circle(${far}px at ${from.x}px ${from.y}px)`] },
-				{ duration: 700, easing: "cubic-bezier(0.3, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
-			);
-		},
-		() => {},
-	);
-	transition.finished.finally(() => delete root.dataset.wearing);
+	const flies = "chips" in from;
+	root.dataset.wearing = flies ? "flies" : "spreads";
+	const fly = flies ? flightOf(hexesOf(pattern), from) : undefined;
+	awaited = pattern;
+	const transition = document.startViewTransition(() => {
+		if (awaited === pattern) awaited = undefined;
+		dress(pattern);
+	});
+	let over = false;
+	const finished = transition.finished
+		.catch(() => {})
+		.then(() => {
+			over = true;
+			if (mine === latest) delete root.dataset.wearing;
+		});
+	try {
+		await transition.ready;
+		if (fly === undefined) spread(from as Point);
+		else await fly(() => over || mine !== latest);
+	} catch {
+		// A second pick cuts the first one's way short, and a hidden page has none: neither is a failure.
+	}
+	await finished;
 }
 
 const CURRENT = ["current"] as const;
@@ -97,7 +131,8 @@ export function WearingHold() {
 	const [worn] = usePreference(Worn);
 	const known = useWornKnown();
 	useLayoutEffect(() => {
-		if (known) dress(worn);
+		// A pattern just picked is the preference before the browser has its picture of the old dress: not yet.
+		if (known && worn !== awaited) dress(worn);
 	}, [known, worn]);
 	return null;
 }
@@ -108,9 +143,9 @@ export function useWearing() {
 	const action = useAction();
 	const { run } = action;
 	const wear = useCallback(
-		(pattern: number, from: Point) => {
+		(pattern: number, from: Point | Throw) => {
 			if (pattern === worn) return;
-			dressFrom(pattern, from);
+			underway = dressFrom(pattern, from);
 			run(async (ctx: Context) => {
 				try {
 					await set(pattern, ctx);

@@ -1,6 +1,72 @@
-/* While a pattern spreads over the page (wearing.ts) the two pictures lie on each other, neither fades. */
-:root[data-wearing]::view-transition-old(*),
-:root[data-wearing]::view-transition-new(*) {
+/* While a pattern comes over the page (wearing.ts) the page in its old and new dress lie on each other, and neither fades:
+ * what shows of the new one is cut out of it. */
+/* biome-ignore lint/correctness/noUnknownTypeSelector: the transition's name for the page */
+:root[data-wearing]::view-transition-old(root),
+/* biome-ignore lint/correctness/noUnknownTypeSelector: the transition's name for the page */
+	:root[data-wearing]::view-transition-new(root) {
 	animation: none;
 	mix-blend-mode: normal;
+}
+
+/* The booklet lies over both, alive: the book, the ink that runs below it and the drops that fly above it. */
+:root[data-wearing]::view-transition-old(booklet-veil),
+:root[data-wearing]::view-transition-old(booklet-ink),
+:root[data-wearing]::view-transition-old(booklet-book),
+:root[data-wearing]::view-transition-old(booklet-drops) {
+	display: none;
+}
+
+:root[data-wearing]::view-transition-new(booklet-veil),
+:root[data-wearing]::view-transition-new(booklet-ink),
+:root[data-wearing]::view-transition-new(booklet-book),
+:root[data-wearing]::view-transition-new(booklet-drops) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+/* Firefox piles them up otherwise than they lie on the page. */
+:root[data-wearing]::view-transition-group(booklet-ink) {
+	z-index: 1;
+}
+
+:root[data-wearing]::view-transition-group(booklet-book) {
+	z-index: 2;
+}
+
+:root[data-wearing]::view-transition-group(booklet-foot),
+:root[data-wearing]::view-transition-group(booklet-controls) {
+	z-index: 3;
+}
+
+:root[data-wearing]::view-transition-group(booklet-drops) {
+	z-index: 4;
+}
+
+/* Its buttons fade into what the page wears. */
+:root[data-wearing]::view-transition-old(booklet-foot),
+:root[data-wearing]::view-transition-new(booklet-foot) {
+	animation-duration: 700ms;
+	animation-delay: 300ms;
+}
+
+/* The controls beside the book are there at once, in what the page wears. */
+:root[data-wearing]::view-transition-old(booklet-controls) {
+	display: none;
+}
+
+:root[data-wearing]::view-transition-group(booklet-controls),
+:root[data-wearing]::view-transition-new(booklet-controls) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+/* The page's own names would lift what has them out of the page. */
+:root[data-wearing] [style*="view-transition-name"] {
+	/* biome-ignore lint/complexity/noImportantStyles: they are on the elements themselves */
+	view-transition-name: none !important;
+}
+
+/* The booklet can be pressed all the while. */
+:root[data-wearing]::view-transition {
+	pointer-events: none;
 }

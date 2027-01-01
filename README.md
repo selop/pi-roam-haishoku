@@ -12,12 +12,17 @@ it: the sidebar, the buttons, the links, the code.
 - **See a pattern** before you wear it: its page shows Pi Roam's own page wearing it, light or dark as your theme
   is. A pattern of more colours is on a page of more parts: a chat alone, with changes, a terminal, an open file. They are
   recorded pages, whose projects and chats are made up, so nothing on them can be pressed and nothing is yours.
+- **See what a colour does:** point at one of the colours under a preview, or on a button below the book. It runs over
+  what it dresses, on the preview and on your page behind the book, and the rest steps back. A part you haven't open
+  lights up on the preview only. This needs a mouse.
 - **Turn a page:** press beside a preview, drag the leaf, use ← and →, or the arrows below the book. The months and
   sections below riffle straight to theirs.
-- **Wear a pattern:** press its preview, or its number below the book. The seal 着 marks it. **Take it off** gives
-  Pi Roam's own colours back.
+- **Wear a pattern:** press its preview, or its number below the book. Its colours lift off the page, fly over as drops
+  and flood what each of them dresses, while the book steps back to let you see. The seal 着 marks it. **Take it off**
+  gives Pi Roam's own colours back.
 - It is yours alone, on all your devices, and goes with your theme: light, dark or the device's.
-- With less motion asked for by the device, the book is there at once and pages change without turning. Without WebGL
+- With less motion asked for by the device, the book is there at once, pages change without turning and
+  a pattern without flying. Without WebGL
   there are no pages and so no previews; the buttons below the book stay, and the page behind them wears what you press.
 
 ## What the colours do
@@ -42,6 +47,8 @@ each pattern, light and dark. So do the names and initials of Ultimate's project
 changed word in a changed line asks for less: there it is 3.8:1 at least. What says a state stays green, amber, red or
 blue.
 
+A colour whose part isn't in sight when you wear the pattern runs over the page with the strongest one.
+
 ## Where the patterns come from
 
 Numbers, colours and names are those [Shikifu Codex](https://shikifucodex.com) transcribed from the printed book
@@ -61,6 +68,14 @@ sections with their order still come from it, so what is said above about the li
 page and keeps the number as your preference; a head script puts on the last one before the first paint. `booklet.ts` is
 the book in three.js, `origin.ts` where it comes from, `leaf.ts` how a leaf bends, `pages.ts` what is printed on it.
 
+A pattern comes onto the page in a view transition: the page as it was lies under the page as it will be. `flight.ts`
+flies the drops from the chips to the parts `theme.ts` names, on two canvases of the booklet, the ink below the book and the
+drops above it; `flood.ts` cuts the new page to where the ink has been. All that changes from frame to frame is that one
+cut and those canvases, so it stays smooth on a full page. The seal is printed once all has landed.
+
+`hint.ts` lights up what the colour under the pointer dresses. On your page it finds the parts by the selectors of
+`theme.ts`; on a preview, a picture, by `scene/places.ts`.
+
 `scenes.ts` says which pattern is on which of the recorded pages in `scene/`; the server gives them out as the booklet
 opens. `picture.ts` has the browser lay one out in the very style sheet `theme.ts` gives the real page, as an SVG picture
 that goes onto the leaf. That takes about 80 ms a page, over a few frames, so it waits until the book lies still, and the
@@ -78,6 +93,7 @@ made-up projects, a chat, changed files and a terminal, and open its page at lea
 `scene/record.js` in the browser's console, set up each scene of `scenes.ts` with Pi Roam's own panes, and keep what
 `page()` answers for it; `await scenes({ start, chat, … })` is then the file. Never record a Pi you use. For these the
 sidebar was made narrower, and in Ultimate's the head of the side chat, one tab and a button were taken out for room.
+Then run `scene/measure.js` in a page that has the scenes' fonts, once for each look: its answers are `scene/places.ts`.
 
 The markup, rules and icons are Pi Roam's (MIT, © 2026 Earendil Inc.), Ultimate's (MIT, © 2026 Daniel Griesser) and
 Google's Material Symbols (Apache 2.0).

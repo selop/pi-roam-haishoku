@@ -20,6 +20,8 @@ type Roles = {
 	readonly ink: Lch;
 	/** All that have a hue, the strongest first: code. */
 	readonly hues: readonly Lch[];
+	/** Where each of the pattern's colours belongs, in its order. */
+	readonly homes: readonly Home[];
 	/** What neither the buttons nor the sidebar took: the grounds of further parts of the page. */
 	readonly parts: Readonly<Partial<Record<Part, Lch>>>;
 };
@@ -40,6 +42,16 @@ const PARTS = {
 
 export type Part = keyof typeof PARTS;
 
+/** What a colour of a pattern dresses: a part of the page, or as the strongest one the page itself. */
+export type Home = "page" | "sidebar" | Part;
+
+/** The sidebar, on a desktop and in a phone's drawer, and what else has its ground: Ultimate's status bar. */
+const SIDEBAR = ":is([data-coding-sidebar],[data-coding-drawer-kept])";
+const BESIDE = `:is(${SIDEBAR},[data-ultimate-bar])`;
+
+/** Where each is on the page. */
+export const PLACES: Readonly<Record<Exclude<Home, "page">, string>> = { sidebar: BESIDE, ...PARTS };
+
 /** Below this chroma a colour is a grey, a white or a black. */
 const GREY = 0.03;
 
@@ -52,6 +64,8 @@ function rolesOf(colors: readonly string[]): Roles {
 	const second = byChroma.slice(1).toSorted((a, b) => b.c * (0.35 + apart(b)) - a.c * (0.35 + apart(a)))[0] ?? lead;
 	const hues = byChroma.filter(({ c }) => c >= GREY);
 	const tinted = (sorted: typeof all) => sorted.find(({ c }) => c >= 0.012) ?? second;
+	const parts = partsOf(byChroma.filter((color) => color !== lead && color !== second));
+	const partOf = (color: Lch) => (Object.keys(parts) as Part[]).find((part) => parts[part] === color);
 	return {
 		lead,
 		leadHex: lead.color,
@@ -59,9 +73,13 @@ function rolesOf(colors: readonly string[]): Roles {
 		paper: tinted(byLight),
 		ink: tinted(byLight.toReversed()),
 		hues: hues.length > 0 ? hues : [lead],
-		parts: partsOf(byChroma.filter((color) => color !== lead && color !== second)),
+		homes: all.map((color) => (color === lead ? "page" : color === second ? "sidebar" : (partOf(color) ?? "page"))),
+		parts,
 	};
 }
+
+/** What each of `colors` dresses, in their order. */
+export const homesOf = (colors: readonly string[]): readonly Home[] => rolesOf(colors).homes;
 
 /** Who gets which of `rest`, the strongest first: what is read long is pale, the terminal deep, what is small strong. */
 function partsOf(rest: readonly Lch[]): Roles["parts"] {
@@ -318,10 +336,6 @@ const block = (selector: string, values: Values, more = ""): string =>
 	`${selector}{${more}${Object.entries(values)
 		.map(([name, value]) => `${name}:${value}`)
 		.join(";")}}`;
-
-/** The sidebar, on a desktop and in a phone's drawer, and what else has its ground: Ultimate's status bar. */
-const SIDEBAR = ":is([data-coding-sidebar],[data-coding-drawer-kept])";
-const BESIDE = `:is(${SIDEBAR},[data-ultimate-bar])`;
 
 /** The root, more specific than any look's own rule for it, so that the order of the style sheets doesn't matter. */
 const ROOT = ":root:root:root:root";

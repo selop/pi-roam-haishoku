@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Wear a pattern, and each of its colours lifts off the page of the booklet, flies onto Pi Roam as a drop and floods the
+  part it dresses: the sidebar, the messages, the terminals, the page. The booklet steps back meanwhile.
+- The colours on a page of the booklet are larger, and rise off the paper under a pointer.
+- Point at one of a pattern's colours, on its page or below the book, and what it dresses lights up in it: on the page of
+  the booklet and on Pi Roam behind it.
 - Each page of the booklet shows Pi Roam's own page in its pattern, light or dark as your theme is, so you see what a
   pattern does before you wear it. The colour names, headings and drawings after the printed book are gone,
   and the cover is the plugin's own.
