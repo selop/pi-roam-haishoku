@@ -135,7 +135,11 @@ async function opened(t: TestContext, { still = false, plugins = [] as readonly 
 			elsewhere(async (ctx) =>
 				(await ctx.get(MyPreferences, { key: Worn.name })).set({ version: 1, value: pattern }, ctx),
 			),
-		openBook: () => page.open("/?modal=selop.color-combinations.book"),
+		/** Opens the booklet, and waits until its buttons lie where they stay. */
+		openBook: async () => {
+			await page.open("/?modal=selop.color-combinations.book");
+			await browser.settled("dialog");
+		},
 		/** Asks again and again, where nothing tells. */
 		until: async (is: () => Promise<boolean>) => {
 			while (!(await is())) await setTimeout(20, undefined, { signal: t.signal });
@@ -213,7 +217,7 @@ it("wears the later of two patterns picked quickly, also when the first is saved
 	const page = await opened(t);
 	const { browser } = page;
 	await page.openBook();
-	await browser.settled(button(2));
+	await browser.wait(`document.querySelector('${button(2)}')`);
 	const [first, second] = [await page.middleOf(button(1)), await page.middleOf(button(2))];
 	await browser.evaluate("void (saves.holds = true)");
 	await page.press(first);
