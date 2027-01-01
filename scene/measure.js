@@ -1,6 +1,7 @@
 // Where the parts a pattern dresses are on the recorded scenes, for scene/places.ts: run it in a browser's console with
 // what a scene file exports, the style sheet of any pattern of seven colours (`styleOf`), the widths of the scenes
-// (`SCENES`), their height for that (`TALL`) and the selectors of the parts (`PLACES`). See README.md, "The scenes".
+// (`SCENES`), their height for that (`TALL`) and the selectors of the parts (`PLACES`). See
+// docs/development.md, "The scenes".
 
 // biome-ignore lint/correctness/noUnusedVariables: whoever runs the file calls it
 async function places({ attributes, css, pages }, dress, widths, tall, selectors) {
