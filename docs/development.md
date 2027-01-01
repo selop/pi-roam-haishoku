@@ -30,6 +30,8 @@ What the code can't say:
   pictures. Keep it so.
 
 The picture in the README is a recording of a throwaway Pi with made-up content, 1200 × 750, 25 frames a second.
+It is `booklet.webp` on the branch `media`, which shares no history with `main`, so that installing doesn't download it:
+to replace it, commit the new one there under the same name and push; never add it to `main`.
 
 ## Patterns of one's own
 
