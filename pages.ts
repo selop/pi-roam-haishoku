@@ -2,10 +2,12 @@
 // (picture.ts, and preview.ts until that is there), with the pattern's number and colours under it.
 
 import { COLORS, type Color, PATTERNS } from "./data.ts";
+import { type Area, type Hint, nearestIn } from "./hint.ts";
 import { drawPreview } from "./preview.ts";
+import { PLACED } from "./scene/places.ts";
 import { sceneOf, TALL } from "./scenes.ts";
 import { OPENINGS, type Opening, SECTIONS } from "./sections.ts";
-import type { Scheme } from "./theme.ts";
+import { type Home, homesOf, type Scheme } from "./theme.ts";
 
 /** A page's size in mm. */
 export const PAGE = { width: 105, height: 148 } as const;
@@ -44,13 +46,85 @@ export const hexesOf = (pattern: number): readonly string[] => colorsOf(pattern)
 /** A page's preview; what is left of its spot is the line with its number and colours. */
 export const PREVIEW = { width: 88, height: 88 * TALL } as const;
 
+/** The line under a preview, in mm: its chips begin right of the number and leave room for the seal. */
+const FOOT = { top: 4, height: 8, number: 13, seal: 10, gap: 1.1, corner: 0.9 } as const;
+
+export type Swatch = Pick<Spot, "x" | "y" | "w" | "h">;
+
+/** Where a pattern's colours lie on its page, in its order: the chips that fly off when it is worn. */
+export function chipsOf({ pattern, x, y, w }: Spot): readonly Swatch[] {
+	const { length } = hexesOf(pattern);
+	const wide = (w - FOOT.number - FOOT.seal - FOOT.gap * (length - 1)) / length;
+	return Array.from({ length }, (_, at) => ({
+		x: x + FOOT.number + at * (wide + FOOT.gap),
+		y: y + PREVIEW.height + FOOT.top,
+		w: wide,
+		h: FOOT.height,
+	}));
+}
+
+/** Which of the colours of `spot` lies at `x`, `y` on its page; between two it is the nearer one. */
+export function chipAt(spot: Spot, x: number, y: number): number | undefined {
+	const near = FOOT.gap / 2 + 0.01;
+	const at = chipsOf(spot).findIndex(
+		(chip) => x >= chip.x - near && x <= chip.x + chip.w + near && y >= chip.y - near && y <= chip.y + chip.h + near,
+	);
+	return at < 0 ? undefined : at;
+}
+
+/** Where colour `at` goes on the preview of `spot`, in mm of the page: it runs there from its chip. */
+export function hintOf(spot: Spot, at: number, look: keyof typeof PLACED): Hint | undefined {
+	const colors = hexesOf(spot.pattern);
+	const color = colors[at];
+	const home = homesOf(colors)[at];
+	const chip = chipsOf(spot)[at];
+	if (color === undefined || home === undefined || chip === undefined) return undefined;
+	const placed = PLACED[look][sceneOf(spot.pattern, colors.length)];
+	const areasIn = (of: Home): readonly Area[] =>
+		(placed[of] ?? []).map(([x, y, w, h, corner]) => ({
+			box: { x: spot.x + x * spot.w, y: spot.y + y * spot.w, w: w * spot.w, h: h * spot.w },
+			corner: corner * spot.w,
+		}));
+	const page: Area = { box: { x: spot.x, y: spot.y, w: spot.w, h: PREVIEW.height }, corner: 0 };
+	const others = homesOf(colors).flatMap((other) => (other === "page" ? [] : areasIn(other)));
+	const [sidebar] = areasIn("sidebar");
+	const own = home === "page" ? [page] : areasIn(home);
+	// A part this scene doesn't show: the colour's band down the sidebar's edge is what there is of it.
+	const high = PREVIEW.height / colors.length;
+	const band = sidebar && {
+		box: { x: sidebar.box.x + sidebar.box.w - 1.6, y: spot.y + at * high, w: 1.6, h: high },
+		corner: 0,
+	};
+	const areas = own.length > 0 ? own : band === undefined ? [] : [band];
+	if (areas.length === 0) return undefined;
+	const from = { x: chip.x + chip.w / 2, y: chip.y };
+	return { color, areas, holes: home === "page" ? others : [], from: nearestIn(areas[0]!.box, from) };
+}
+
+/** Covers the print of those colours that have risen from their page. */
+export function drawBare(pen: Pen, spot: Spot, risen: readonly boolean[]) {
+	pen.fillStyle = PAPER;
+	for (const [at, { x, y, w, h }] of chipsOf(spot).entries())
+		if (risen[at]) pen.fillRect(x - 0.2, y - 0.2, w + 0.4, h + 0.4);
+}
+
+/** Has `draw` drawn on the preview of `spot` only. */
+export function onPreview(pen: Pen, { x, y, w }: Spot, draw: (view: Swatch) => void) {
+	pen.save();
+	pen.beginPath();
+	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
+	pen.clip();
+	draw({ x, y, w, h: PREVIEW.height });
+	pen.restore();
+}
+
 /** The pattern page `side` of `opening` shows, if any, and where: a little out of the gutter, where the leaf bends. */
 export function spotOf(opening: number, side: Side): Spot | undefined {
 	const shown = OPENINGS[opening];
 	const pattern = shown?.kind === "patterns" ? shown.patterns[side === "left" ? 0 : 1] : undefined;
 	return pattern === undefined
 		? undefined
-		: { pattern, x: side === "left" ? 7 : 10, y: 13, w: PREVIEW.width, h: PREVIEW.height + 10 };
+		: { pattern, x: side === "left" ? 7 : 10, y: 13, w: PREVIEW.width, h: PREVIEW.height + FOOT.top + FOOT.height };
 }
 
 function text(
@@ -96,7 +170,8 @@ function seal(pen: Pen, x: number, y: number) {
 	pen.restore();
 }
 
-function drawPattern(pen: Pen, { pattern, x, y, w }: Spot, { worn, scheme }: Dress, pictures: Pictures) {
+function drawPattern(pen: Pen, spot: Spot, { worn, scheme }: Dress, pictures: Pictures) {
+	const { pattern, x, y, w } = spot;
 	const colors = hexesOf(pattern);
 	const picture = pictures.get(pattern);
 	pen.save();
@@ -112,10 +187,20 @@ function drawPattern(pen: Pen, { pattern, x, y, w }: Spot, { worn, scheme }: Dre
 	pen.beginPath();
 	pen.roundRect(x, y, w, PREVIEW.height, 1.15);
 	pen.stroke();
-	const foot = y + PREVIEW.height + 4;
-	text(pen, String(pattern).padStart(3, "0"), x, foot + 4.4, 5, { color: "#55555e", spacing: 0.2 });
-	for (const [at, hex] of colors.entries()) swatch(pen, hex, x + 13 + at * 7, foot, 7, 5);
-	if (pattern === worn) seal(pen, x + w - 4, foot + 2.6);
+	const foot = y + PREVIEW.height + FOOT.top;
+	text(pen, String(pattern).padStart(3, "0"), x, foot + 5.9, 5.2, { color: "#55555e", spacing: 0.2 });
+	for (const [at, chip] of chipsOf(spot).entries()) {
+		pen.fillStyle = colors[at]!;
+		pen.beginPath();
+		pen.roundRect(chip.x, chip.y, chip.w, chip.h, FOOT.corner);
+		pen.fill();
+		// White is the paper: it gets an edge.
+		if (colors[at] === "#ffffff") {
+			pen.strokeStyle = "#c9c9ce";
+			pen.stroke();
+		}
+	}
+	if (pattern === worn) seal(pen, x + w - 4, foot + 4);
 }
 
 /** The thumb index: a little flag for each section so far, the one shown the longest. */

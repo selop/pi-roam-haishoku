@@ -20,17 +20,35 @@
 }
 
 /* Denser where the book lies, so the page shows around it. */
-.dialog::backdrop {
+.veil {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
 	background: radial-gradient(
 		ellipse 75% 75% at 50% 45%,
 		color-mix(in oklab, var(--semantic-color-background-canvas) 62%, transparent) 40%,
 		color-mix(in oklab, var(--semantic-color-background-canvas) 8%, transparent)
 	);
+	transition: opacity 600ms ease-in-out;
+}
+
+.dialog::backdrop {
+	background: none;
+}
+
+/* What flies from the booklet onto the page (flight.ts): the drops over everything, the ink under the book. */
+.ink,
+.drops {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	pointer-events: none;
 }
 
 /* The page behind steps back and the buttons come in while the book glides here from where it was pressed (booklet.ts). */
 @media (prefers-reduced-motion: no-preference) {
-	.dialog::backdrop {
+	.veil {
 		animation: appear 900ms ease-in-out;
 	}
 
@@ -62,6 +80,7 @@
 }
 
 .canvas {
+	position: relative;
 	flex: 1;
 	inline-size: 100%;
 	min-block-size: 0;
@@ -90,6 +109,7 @@
 }
 
 .foot {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -210,4 +230,36 @@
 	.sections > button {
 		min-block-size: 2.75rem;
 	}
+}
+
+/* While the page is dressed anew the booklet stays alive above it, piece by piece (reveal.css). */
+:root[data-wearing] {
+	& .veil {
+		view-transition-name: booklet-veil;
+	}
+
+	& .ink {
+		view-transition-name: booklet-ink;
+	}
+
+	& .canvas {
+		view-transition-name: booklet-book;
+	}
+
+	& .corner {
+		view-transition-name: booklet-corner;
+	}
+
+	& .foot {
+		view-transition-name: booklet-foot;
+	}
+
+	& .drops {
+		view-transition-name: booklet-drops;
+	}
+}
+
+/* The page is what there is to see now. */
+:root[data-wearing="flies"] .veil {
+	opacity: 0;
 }

@@ -3,20 +3,43 @@
 // while something moves. The page around it (book.tsx) has the same things as buttons.
 
 import * as THREE from "three";
+import type { Chip } from "./flight.ts";
+import { clamp, glide, type Point } from "./flood.ts";
+import { Glow } from "./hint.ts";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
-import type { Point } from "./origin.ts";
-import { type Dress, drawCover, drawPage, hexesOf, PAGE, PREVIEW, type Side, spotOf } from "./pages.ts";
-import { type Ask, frame, partsOf, pictureOf } from "./picture.ts";
+import {
+	chipAt,
+	chipsOf,
+	type Dress,
+	drawBare,
+	drawCover,
+	drawPage,
+	hexesOf,
+	hintOf,
+	onPreview,
+	PAGE,
+	PREVIEW,
+	type Side,
+	type Spot,
+	type Swatch,
+	spotOf,
+} from "./pages.ts";
+import { type Ask, frame, lookHere, partsOf, pictureOf } from "./picture.ts";
 import { sceneOf } from "./scenes.ts";
 import { OPENINGS } from "./sections.ts";
 
+/** A colour of a pattern in the open book, and where it lies in the window. */
+export type Pointed = { readonly pattern: number; readonly at: number; readonly from: Point };
+
 export type BookletEvents = {
+	/** The pointer is on a colour, or on none any more. */
+	readonly onColor: (pointed: Pointed | undefined) => void;
 	/** Asks the server for what the pages show. */
 	readonly ask: Ask;
 	/** The opening the book is at, or turns to. */
 	readonly onOpening: (opening: number) => void;
-	/** A pattern was pressed, at this point of the window. */
-	readonly onPattern: (pattern: number, at: Point) => void;
+	/** A pattern was pressed, whose colours lie here in the window. */
+	readonly onPattern: (pattern: number, chips: readonly Chip[]) => void;
 };
 
 /** A leaf in the air: from one opening to a later or an earlier one (a riffle's leaf stands for several). */
@@ -44,12 +67,17 @@ const GLIDE = 1000;
 const COVER = { start: 470, time: 900 } as const;
 /** How high it is where it starts, in pixels: as the swatch. */
 const SMALL = 16;
+/** How long the open book takes to step back and to come again, in ms, and how much smaller it is there. */
+const ASIDE = { time: 620, less: 0.26 } as const;
+/** How high a colour rises under the pointer, in cm; and what share of it all do while none, or another, is pointed at. */
+const RISE = 0.42;
+const READY = 0.42;
+const BESIDE = 0.2;
+/** Pixels to the millimetre of what is drawn over a page while a pointer is on it. */
+const OVER = 7;
 /** The longest step of its clock: what keeps a frame from being drawn holds the book up and doesn't make it jump. */
 const STEP = 40;
 
-const clamp = (t: number): number => Math.min(1, Math.max(0, t));
-/** Off softly, fastest after a third of the way, and a long landing. */
-const glide = (t: number): number => t * t * (6 - 8 * t + 3 * t * t);
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** A leaf's two sides over one bending geometry. */
@@ -186,6 +214,144 @@ class Stack {
 	}
 }
 
+/** A pattern's colours as chips that rise off its page under a pointer: from there they fly when it is pressed. */
+class Chips {
+	readonly group = new THREE.Group();
+	readonly side: Side;
+	readonly pattern: number;
+	readonly spot: Spot;
+	readonly boxes: readonly Swatch[];
+	/** Whether they rise, or lie down again; and the one pointed at. */
+	risen = true;
+	at: number | undefined;
+	readonly #up: number[];
+	/** Which are high enough for bare paper below: near the spine a page bends over what lies flat on it. */
+	#bare: readonly boolean[] = [];
+	#age = 0;
+	/** What lies over their page: bare paper where they were printed, and what the colour pointed at dresses. */
+	readonly #over: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+	readonly #texture: THREE.CanvasTexture;
+	readonly #glow: Glow;
+	readonly #still: boolean;
+	readonly #chips: readonly THREE.Mesh<THREE.ShapeGeometry, THREE.MeshLambertMaterial>[];
+
+	constructor(side: Side, spot: Spot, page: THREE.BufferGeometry, still: boolean) {
+		this.side = side;
+		this.spot = spot;
+		this.pattern = spot.pattern;
+		this.boxes = chipsOf(spot);
+		const colors = hexesOf(spot.pattern);
+		this.#chips = this.boxes.map(({ w, h }, at) => {
+			const [x, y, r] = [w / 20, h / 20, 0.09];
+			const shape = new THREE.Shape()
+				.moveTo(r - x, -y)
+				.lineTo(x - r, -y)
+				.quadraticCurveTo(x, -y, x, r - y)
+				.lineTo(x, y - r)
+				.quadraticCurveTo(x, y, x - r, y)
+				.lineTo(r - x, y)
+				.quadraticCurveTo(-x, y, -x, y - r)
+				.lineTo(-x, r - y)
+				.quadraticCurveTo(-x, -y, r - x, -y);
+			const chip = new THREE.Mesh(
+				new THREE.ShapeGeometry(shape),
+				new THREE.MeshLambertMaterial({ color: colors[at]! }),
+			);
+			chip.castShadow = true;
+			this.group.add(chip);
+			return chip;
+		});
+		this.#still = still;
+		this.#up = this.boxes.map(() => 0);
+		this.#glow = new Glow(0.7, 0.34, still);
+		const canvas = document.createElement("canvas");
+		canvas.width = PAGE.width * OVER;
+		canvas.height = PAGE.height * OVER;
+		this.#texture = new THREE.CanvasTexture(canvas);
+		this.#texture.colorSpace = THREE.SRGBColorSpace;
+		// Drawn anew in every frame: smaller copies of it would cost more than they give.
+		this.#texture.generateMipmaps = false;
+		this.#texture.minFilter = THREE.LinearFilter;
+		// It bends as the page does, being the same surface.
+		this.#over = new THREE.Mesh(page, new THREE.MeshLambertMaterial({ map: this.#texture, transparent: true }));
+		this.#over.position.z = 0.012;
+		this.#over.receiveShadow = true;
+		this.group.add(this.#over);
+		this.#draw(0);
+	}
+
+	#draw(step: number) {
+		const pen = (this.#texture.image as HTMLCanvasElement).getContext("2d")!;
+		pen.setTransform(OVER, 0, 0, OVER, 0, 0);
+		pen.clearRect(0, 0, PAGE.width, PAGE.height);
+		onPreview(pen, this.spot, (view) => this.#glow.draw(pen, view, step));
+		drawBare(pen, this.spot, this.#bare);
+		this.#texture.needsUpdate = true;
+	}
+
+	/** Points at colour `at`, or at none. */
+	point(at: number | undefined) {
+		if (at === this.at) return;
+		this.at = at;
+		this.#glow.show(at === undefined ? undefined : hintOf(this.spot, at, lookHere()));
+		this.#draw(0);
+	}
+
+	/** Whether they lie on the page and are to stay there. */
+	get rests(): boolean {
+		return !this.risen && this.#glow.gone && this.#up.every((up) => up === 0);
+	}
+
+	/** How high chip `at` is. */
+	lift(at: number): number {
+		return RISE * this.#up[at]!;
+	}
+
+	#goal(at: number): number {
+		if (!this.risen || this.#still) return 0;
+		return this.at === undefined ? READY : this.at === at ? 1 : BESIDE;
+	}
+
+	/** Moves them on by `step` ms; answers whether they still move. */
+	move(step: number): boolean {
+		this.#age += step;
+		// One after the other at first; later each follows the pointer at once, fast and then ever slower.
+		const share = 1 - Math.exp(-step / 75);
+		for (const [at, up] of this.#up.entries()) {
+			const goal = this.#goal(at);
+			if (this.risen && this.at === undefined && this.#age < at * 24) continue;
+			this.#up[at] = Math.abs(goal - up) < 0.004 ? goal : up + (goal - up) * share;
+		}
+		const glows = this.#glow.moves;
+		const bare = this.#up.map((up) => up > 0.12);
+		const changed = bare.some((is, at) => is !== (this.#bare[at] ?? false));
+		this.#bare = bare;
+		if (glows || changed) this.#draw(step);
+		return glows || this.#up.some((up, at) => up !== this.#goal(at));
+	}
+
+	/** Puts them over the page, whose points `on` knows. */
+	lay(on: (x: number, y: number) => THREE.Vector3) {
+		for (const [at, chip] of this.#chips.entries()) {
+			const { x, y, w, h } = this.boxes[at]!;
+			const [left, right] = [on(x, y + h / 2), on(x + w, y + h / 2)];
+			chip.position.copy(left).add(right).multiplyScalar(0.5);
+			chip.position.z += 0.02 + this.lift(at);
+			chip.rotation.y = -Math.atan2(right.z - left.z, right.x - left.x);
+		}
+	}
+
+	dispose() {
+		for (const { geometry, material } of this.#chips) {
+			geometry.dispose();
+			material.dispose();
+		}
+		// Its surface is the page's.
+		this.#over.material.dispose();
+		this.#texture.dispose();
+	}
+}
+
 /** The fore edge: hundreds of sheets, and on the right the bands of the colour chips at the back of the book. */
 function edgeTexture(bands: boolean): THREE.CanvasTexture {
 	const canvas = document.createElement("canvas");
@@ -240,6 +406,12 @@ export class Booklet {
 	/** The book on its way here: from where, for how long, and when its last frame was; none once the cover is open. */
 	#coming: { readonly from: Point; time: number; last: number | undefined } | undefined;
 	#then = 0;
+	/** How far the open book has stepped back for the page behind it, and where that goes to since when. */
+	#aside = { from: 0, to: 0, start: 0 };
+	#chips: Chips | undefined;
+	/** The colour last told of. */
+	#told: string | undefined;
+	#last = 0;
 	#tilt = { x: 0, y: 0, toX: 0, toY: 0 };
 	#frame = 0;
 	#press:
@@ -315,10 +487,25 @@ export class Booklet {
 			partsOf(this.#events.ask, sceneOf(pattern, hexesOf(pattern).length)).catch(() => {});
 	}
 
+	/** Steps back, small and low, so that the page behind is in sight, or comes again. */
+	stepBack(aside: boolean) {
+		const to = aside ? 1 : 0;
+		if (this.#still || this.#aside.to === to) return;
+		const now = performance.now();
+		this.#aside = { from: this.#asideAt(now), to, start: now };
+		this.#wake();
+	}
+
+	#asideAt(now: number): number {
+		const { from, to, start } = this.#aside;
+		return from + (to - from) * ease(clamp((now - start) / ASIDE.time));
+	}
+
 	/** Turns to `opening`: one leaf to the next one, a riffle of a few to one far off. */
 	turnTo(opening: number) {
 		const to = Math.min(LAST, Math.max(0, opening));
 		this.#dropLifted();
+		if (to !== this.#opening) this.#dropChips();
 		if (this.#cover < 1) {
 			this.#then = to;
 			this.#events.onOpening(to);
@@ -367,15 +554,24 @@ export class Booklet {
 		}));
 	}
 
-	/** Prints everything anew: the pattern worn has the seal and the cover, the previews are in the theme's scheme. */
+	/** Prints anew what the dress changes: the seal, and all previews with the theme's scheme. */
 	dress(dress: Dress) {
 		if (dress.worn === this.#dress.worn && dress.scheme === this.#dress.scheme) return;
-		if (dress.scheme !== this.#dress.scheme) this.#pictures = new Map();
+		const sealed = [this.#dress.worn, dress.worn];
+		const all = dress.scheme !== this.#dress.scheme;
+		if (all) this.#pictures = new Map();
 		this.#dress = dress;
-		for (const texture of this.#textures.values()) texture.dispose();
-		this.#textures.clear();
-		this.#front.front.map?.dispose();
-		this.#front.front.map = this.#coverTexture();
+		for (const [name, texture] of this.#textures) {
+			const [opening, side] = name.split(" ") as [string, Side];
+			if (!all && !sealed.includes(spotOf(Number(opening), side)?.pattern ?? -1)) continue;
+			texture.dispose();
+			this.#textures.delete(name);
+		}
+		// An open book never shows its cover again.
+		if (this.#cover < 1) {
+			this.#front.front.map?.dispose();
+			this.#front.front.map = this.#coverTexture();
+		}
 		for (const turn of this.#turns) this.#paint(turn, SHARP);
 		this.#show();
 		this.#wake();
@@ -390,6 +586,7 @@ export class Booklet {
 		this.#canvas.removeEventListener("pointerup", this.#up);
 		this.#canvas.removeEventListener("pointercancel", this.#cancel);
 		this.#canvas.removeEventListener("pointerleave", this.#leave);
+		this.#dropChips();
 		for (const turn of this.#turns) turn.leaf.dispose();
 		this.#left.dispose();
 		this.#right.dispose();
@@ -567,11 +764,17 @@ export class Booklet {
 		}
 		if (landed) this.#show();
 
+		const step = Math.min(STEP, now - this.#last);
+		this.#last = now;
+		if (this.#chips?.move(step)) moves = true;
+		if (this.#chips?.rests) this.#dropChips();
+		if (now < this.#aside.start + ASIDE.time) moves = true;
+
 		const tilt = this.#tilt;
 		tilt.x += (tilt.toX - tilt.x) * 0.12;
 		tilt.y += (tilt.toY - tilt.y) * 0.12;
 		if (Math.abs(tilt.toX - tilt.x) + Math.abs(tilt.toY - tilt.y) > 0.0005) moves = true;
-		this.#lay();
+		this.#lay(now);
 		this.#renderer.render(this.#scene, this.#camera);
 		if (moves) this.#wake();
 		else if (this.#turns.length === 0) this.#tidy();
@@ -624,7 +827,7 @@ export class Booklet {
 	}
 
 	/** Lays everything where it is right now. */
-	#lay() {
+	#lay(now: number) {
 		// The leaves in the air belong to a stack by how far they are over.
 		let through = this.#turns.length === 0 ? this.#opening : this.#turns[0]!.from;
 		for (const { from, to, at } of this.#turns) through += (to - from) * (to > from ? at : 1 - at);
@@ -643,8 +846,87 @@ export class Booklet {
 		const come = this.#coming === undefined ? 1 : glide(clamp(this.#coming.time / GLIDE));
 		this.#book.position.z = (1 - come) * 3;
 		this.#book.rotation.set(this.#tilt.y + (1 - come) * 0.35, this.#tilt.x, (1 - this.#cover) * -0.12 * come);
+		const aside = this.#asideAt(now);
+		this.#book.scale.setScalar(1 - ASIDE.less * aside);
+		this.#book.position.y = -1.1 * aside;
+		const chips = this.#chips;
+		if (chips !== undefined) chips.lay((x, y) => this.#onPage(chips.side, x, y));
 		if (this.#coming === undefined) this.#camera.clearViewOffset();
 		else this.#place(this.#coming.from, come);
+	}
+
+	/** Where a point of an open page is in the book; `x` and `y` in mm from the page's upper left. */
+	#onPage(side: Side, x: number, y: number): THREE.Vector3 {
+		const top = (side === "left" ? this.#left : this.#right).top.geometry.getAttribute("position");
+		const along = clamp(x / PAGE.width) * COLUMNS;
+		const column = Math.min(COLUMNS - 1, Math.floor(along));
+		const share = along - column;
+		const between = (one: number, other: number) => one + (other - one) * share;
+		return new THREE.Vector3(
+			between(top.getX(column), top.getX(column + 1)),
+			(0.5 - y / PAGE.height) * LEAF.height,
+			between(top.getZ(column), top.getZ(column + 1)),
+		);
+	}
+
+	/** The corners of the colours of `spot` in the window, risen as they are. */
+	#chipsOn(side: Side, spot: Spot): readonly Chip[] {
+		const box = this.#canvas.getBoundingClientRect();
+		const risen = this.#chips?.pattern === spot.pattern ? this.#chips : undefined;
+		this.#book.updateMatrixWorld();
+		return chipsOf(spot).map(({ x, y, w, h }, at) =>
+			[
+				[x, y],
+				[x + w, y],
+				[x + w, y + h],
+				[x, y + h],
+			].map(([left, top]) => {
+				const point = this.#onPage(side, left!, top!);
+				point.z += risen?.lift(at) ?? 0;
+				const seen = this.#book.localToWorld(point).project(this.#camera);
+				return { x: box.left + ((seen.x + 1) / 2) * box.width, y: box.top + ((1 - seen.y) / 2) * box.height };
+			}),
+		);
+	}
+
+	/** Lets the colours of the page on `side` rise, and those of another one lie down. */
+	#raise(side: Side | undefined) {
+		const spot = side === undefined ? undefined : spotOf(this.#opening, side);
+		if (this.#chips !== undefined && this.#chips.pattern === spot?.pattern) this.#chips.risen = true;
+		else if (spot === undefined) {
+			if (this.#chips === undefined) return;
+			this.#chips.risen = false;
+			this.#chips.point(undefined);
+		} else {
+			this.#dropChips();
+			const page = (side === "left" ? this.#left : this.#right).top.geometry;
+			this.#chips = new Chips(side!, spot, page, this.#still);
+			this.#book.add(this.#chips.group);
+		}
+		this.#wake();
+	}
+
+	/** Shows what colour `at` of `pattern` dresses on its open page; no pattern: nothing any more. */
+	showColor(pattern: number | undefined, at?: number) {
+		if (this.#cover < 1 || this.#turns.some((turn) => turn !== this.#lifted)) return;
+		const side = (["left", "right"] as const).find((one) => spotOf(this.#opening, one)?.pattern === pattern);
+		this.#raise(pattern === undefined ? undefined : side);
+		if (side !== undefined && pattern !== undefined) this.#chips?.point(at);
+	}
+
+	/** Tells of the colour under the pointer, once for each. */
+	#tell(pointed: Omit<Pointed, "from"> | undefined, event: PointerEvent) {
+		const name = pointed && `${pointed.pattern} ${pointed.at}`;
+		if (name === this.#told) return;
+		this.#told = name;
+		this.#events.onColor(pointed && { ...pointed, from: { x: event.clientX, y: event.clientY } });
+	}
+
+	#dropChips() {
+		if (this.#chips === undefined) return;
+		this.#book.remove(this.#chips.group);
+		this.#chips.dispose();
+		this.#chips = undefined;
 	}
 
 	/** The page under a point of the window, and where on it, in mm. */
@@ -666,14 +948,14 @@ export class Booklet {
 		};
 	}
 
-	/** The pattern under a point, once the book lies still. */
-	#patternUnder(event: PointerEvent): number | undefined {
+	/** The pattern under a point and the page it is on, once the book lies still. */
+	#patternUnder(event: PointerEvent): { readonly side: Side; readonly spot: Spot } | undefined {
 		const page = this.#under(event);
 		if (page === undefined || this.#cover < 1 || this.#turns.some((turn) => turn !== this.#lifted)) return undefined;
 		const spot = spotOf(this.#opening, page.side);
 		if (spot === undefined) return undefined;
-		const { pattern, x, y, w, h } = spot;
-		return page.x >= x && page.x <= x + w && page.y >= y && page.y <= y + h ? pattern : undefined;
+		const { x, y, w, h } = spot;
+		return page.x >= x && page.x <= x + w && page.y >= y && page.y <= y + h ? { side: page.side, spot } : undefined;
 	}
 
 	/** Whether a leaf lies on `side` to be turned from it. */
@@ -725,6 +1007,8 @@ export class Booklet {
 			const pulls = side === "right" ? across < -6 : across > 6;
 			if (this.#still || side === undefined || !pulls || !this.#has(side) || this.#cover < 1) return;
 			this.#dropLifted();
+			this.#dropChips();
+			this.#tell(undefined, event);
 			this.#land();
 			press.turn = this.#lift(this.#opening, this.#opening + (side === "right" ? 1 : -1), SHARP);
 			this.#show();
@@ -744,7 +1028,12 @@ export class Booklet {
 		const pattern = this.#patternUnder(event);
 		const turns = page !== undefined && pattern === undefined && this.#has(page.side);
 		this.#canvas.style.cursor = pattern !== undefined ? "pointer" : turns ? "grab" : "";
-		if (this.#still || event.pointerType !== "mouse" || this.#cover < 1) return;
+		if (event.pointerType !== "mouse" || this.#cover < 1) return;
+		const at = page && pattern && chipAt(pattern.spot, page.x, page.y);
+		this.#raise(pattern?.side);
+		if (pattern !== undefined) this.#chips?.point(at);
+		this.#tell(pattern && at !== undefined ? { pattern: pattern.spot.pattern, at } : undefined, event);
+		if (this.#still) return;
 		const wanted = turns ? page.side : undefined;
 		const lifted = this.#lifted && (this.#lifted.to > this.#lifted.from ? "right" : "left");
 		if (wanted === lifted || (wanted !== undefined && this.#turns.length > 0)) return;
@@ -781,8 +1070,13 @@ export class Booklet {
 		}
 		if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) return;
 		const pattern = this.#patternUnder(event);
-		if (pattern !== undefined) this.#events.onPattern(pattern, { x: event.clientX, y: event.clientY });
-		else if (press.side !== undefined) this.turnTo(this.#opening + (press.side === "right" ? 1 : -1));
+		if (pattern !== undefined) {
+			this.#events.onPattern(pattern.spot.pattern, this.#chipsOn(pattern.side, pattern.spot));
+			// They are in the air now; the page keeps its print.
+			this.#dropChips();
+			this.#tell(undefined, event);
+			this.#wake();
+		} else if (press.side !== undefined) this.turnTo(this.#opening + (press.side === "right" ? 1 : -1));
 	};
 
 	readonly #cancel = () => {
@@ -790,10 +1084,12 @@ export class Booklet {
 		this.#press = undefined;
 	};
 
-	readonly #leave = () => {
+	readonly #leave = (event: PointerEvent) => {
+		this.#tell(undefined, event);
 		this.#tilt.toX = 0;
 		this.#tilt.toY = 0;
 		if (this.#lifted !== undefined) this.#release(this.#lifted, false);
+		this.#raise(undefined);
 		this.#wake();
 	};
 }

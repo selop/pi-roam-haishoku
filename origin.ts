@@ -3,8 +3,7 @@
 
 import { useEffect } from "react";
 import styles from "./book.module.css";
-
-export type Point = { readonly x: number; readonly y: number };
+import type { Point } from "./flood.ts";
 
 let pressed: Point | undefined;
 

@@ -53,7 +53,7 @@ function once<T>(name: string, make: () => Promise<T>): Promise<T> {
 }
 
 /** The scenes that look like the page around the booklet: Ultimate's look has a measure of its own. */
-const lookHere = () =>
+export const lookHere = () =>
 	getComputedStyle(document.documentElement).getPropertyValue("--u-cell") === "" ? "plain" : "ultimate";
 
 /** What `scene` is made of, from the server; asked for ahead, its picture needn't wait for it. */

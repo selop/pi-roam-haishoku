@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { contrast, hex } from "../color.ts";
 import { COLORS, PATTERNS } from "../data.ts";
+import { cutTo, polygonOf, uncovered } from "../flood.ts";
 import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
-import { PAGE, spotOf } from "../pages.ts";
+import { chipAt, chipsOf, hintOf, PAGE, spotOf } from "../pages.ts";
 import { drawPreview } from "../preview.ts";
+import { PLACED } from "../scene/places.ts";
 import PLAIN from "../scene/plain.ts";
 import ULTIMATE from "../scene/ultimate.ts";
 import { SCENES, sceneOf } from "../scenes.ts";
 import { OPENINGS, openingOf } from "../sections.ts";
-import { lookOf, type Scheme } from "../theme.ts";
+import { homesOf, lookOf, type Scheme } from "../theme.ts";
 
 const hexes = (pattern: number) => PATTERNS[pattern - 1]!.map((color) => COLORS[color]![0]);
 
@@ -193,5 +195,98 @@ it("turns a leaf from its stack over to the other one, without stretching it", (
 		for (let at = 0; at < COLUMNS; at++) long += Math.hypot(x[at + 1]! - x[at]!, z[at + 1]! - z[at]!);
 		assert.ok(Math.abs(long - LEAF.width) < 0.01, `at ${turned}: ${long}`);
 		assert.ok(Math.min(...z) >= -0.001, "never through the table");
+	}
+});
+
+it("sends each colour to a part of its own, and the strongest over the page", () => {
+	for (let pattern = 1; pattern <= PATTERNS.length; pattern++) {
+		const homes = homesOf(hexes(pattern));
+		assert.equal(homes.length, hexes(pattern).length);
+		// One pattern has a colour more than there are parts: it goes over the page, too.
+		assert.equal(new Set(homes).size, Math.min(7, homes.length), `${pattern}: ${homes}`);
+		assert.ok(homes.includes("page") && homes.includes("sidebar"), String(pattern));
+		const dressed = lookOf(hexes(pattern), "light").parts.map(([part]) => part);
+		assert.deepEqual(new Set(homes), new Set(["page", "sidebar", ...dressed]), String(pattern));
+	}
+});
+
+it("prints each colour on its page as a chip that is pressed with it", () => {
+	for (const [at] of OPENINGS.entries())
+		for (const side of ["left", "right"] as const) {
+			const spot = spotOf(at, side);
+			if (spot === undefined) continue;
+			const chips = chipsOf(spot);
+			assert.equal(chips.length, hexes(spot.pattern).length);
+			for (const [index, { x, y, w, h }] of chips.entries()) {
+				assert.ok(w > 5 && x >= spot.x && x + w <= spot.x + spot.w && y + h <= spot.y + spot.h);
+				if (index > 0) assert.ok(x > chips[index - 1]!.x + chips[index - 1]!.w, "beside each other");
+			}
+		}
+});
+
+it("uncovers a part of the page by its own drops only", () => {
+	/** How often `path` winds around a point: a clip shows where it isn't 0. */
+	const winds = (path: string, px: number, py: number) => {
+		let count = 0;
+		for (const polygon of path.split("M").slice(1)) {
+			const points = polygon
+				.replace("Z", "")
+				.split("L")
+				.map((point) => point.split(" ").map(Number) as [number, number]);
+			for (const [at, [x, y]] of points.entries()) {
+				const [nx, ny] = points[(at + 1) % points.length]!;
+				if (y <= py === ny <= py) continue;
+				if (x + ((py - y) / (ny - y)) * (nx - x) > px) count += ny > y ? 1 : -1;
+			}
+		}
+		return count;
+	};
+	const box = { x: 100, y: 100, w: 80, h: 60 };
+	const page = [
+		{ at: { x: 60, y: 130 }, r: 90 },
+		{ at: { x: 260, y: 120 }, r: 110 },
+	];
+	const own = { at: { x: 170, y: 150 }, r: 30 };
+	const inside = ({ at, r }: typeof own, x: number, y: number) => Math.hypot(at.x - x, at.y - y) < r * 0.99;
+	const outside = ({ at, r }: typeof own, x: number, y: number) => Math.hypot(at.x - x, at.y - y) > r * 1.01;
+	const before = uncovered(page, [{ box, circles: [] }]);
+	const after = uncovered(page, [{ box, circles: [own] }]);
+	for (let x = 3.3; x < 400; x += 7)
+		for (let y = 3.3; y < 300; y += 7) {
+			const boxed = x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h;
+			if (boxed) {
+				assert.equal(winds(before, x, y), 0, `${x} ${y} waits for its own`);
+				if (inside(own, x, y)) assert.equal(winds(after, x, y), 1, `${x} ${y}`);
+				if (outside(own, x, y)) assert.equal(winds(after, x, y), 0, `${x} ${y}`);
+			} else if (page.some((circle) => inside(circle, x, y))) assert.ok(winds(after, x, y) > 0, `${x} ${y}`);
+			else if (page.every((circle) => outside(circle, x, y))) assert.equal(winds(after, x, y), 0, `${x} ${y}`);
+		}
+	assert.deepEqual(cutTo(polygonOf({ at: { x: 0, y: 0 }, r: 20 }), box), [], "nothing of what lies beside it");
+	assert.equal(uncovered([], []), "");
+});
+
+it("knows on every preview what each colour dresses", () => {
+	for (const [look, scenes] of [
+		["plain", PLAIN],
+		["ultimate", ULTIMATE],
+	] as const) {
+		assert.deepEqual(Object.keys(PLACED[look]), Object.keys(scenes.pages));
+		for (const [at] of OPENINGS.entries())
+			for (const side of ["left", "right"] as const) {
+				const spot = spotOf(at, side);
+				if (spot === undefined) continue;
+				for (const [index, chip] of chipsOf(spot).entries()) {
+					const name: string = `${look} ${spot.pattern}, colour ${index}`;
+					assert.equal(chipAt(spot, chip.x + chip.w / 2, chip.y + chip.h / 2), index, name);
+					const hint = hintOf(spot, index, look);
+					assert.equal(hint?.color, hexes(spot.pattern)[index], name);
+					for (const { box } of [...hint!.areas, ...hint!.holes]) {
+						assert.ok(box.w > 1 && box.h > 1, name);
+						assert.ok(box.x >= spot.x - 0.01 && box.x + box.w <= spot.x + spot.w + 0.02, name);
+						assert.ok(box.y >= spot.y - 0.01 && box.y + box.h <= chip.y, `${name}: not over the colours`);
+					}
+				}
+				assert.equal(chipAt(spot, spot.x + 1, spot.y + 1), undefined, "the preview is none");
+			}
 	}
 });
