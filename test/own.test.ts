@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { bookOutfit, copyOf, fitting, hexOf, ownOutfit, startOf } from "../custom.ts";
-import { PATTERNS } from "../data.ts";
-import { FEWEST, MOST } from "../own.ts";
-import { groundsOf, lookOf, ORDER, type Outfit } from "../theme.ts";
+import { PATTERNS } from "../patterns/data.ts";
+import { bookOutfit, copyOf, fitting, hexOf, ownOutfit, startOf } from "../patterns/outfits.ts";
+import { FEWEST, MOST } from "../patterns/own.ts";
+import { groundsOf, lookOf, ORDER, type Outfit } from "../patterns/theme.ts";
 import { faintIn } from "./reads.ts";
 
 /** The same numbers every time. */

@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { Texture } from "three";
-import { bookOutfit } from "../custom.ts";
-import { COLORS, PATTERNS } from "../data.ts";
-import { cutTo, polygonOf, uncovered } from "../flood.ts";
-import { COLUMNS, curveOf, LEAF, THICK } from "../leaf.ts";
-import { chipAt, chipsOf, hintOf, PAGE, type Spot, spotOf } from "../pages.ts";
-import { Print } from "../paper.ts";
-import { drawPreview } from "../preview.ts";
-import { PLACED } from "../scene/places.ts";
-import PLAIN from "../scene/plain.ts";
-import ULTIMATE from "../scene/ultimate.ts";
-import { SCENES } from "../scenes.ts";
-import { EMPTY, isPrinted, Layout, SECTIONS } from "../sections.ts";
-import { lookOf } from "../theme.ts";
+import { COLUMNS, curveOf, LEAF, THICK } from "../booklet/leaf.ts";
+import { chipAt, chipsOf, hintOf, PAGE, type Spot, spotOf } from "../booklet/pages.ts";
+import { Print } from "../booklet/paper.ts";
+import { drawPreview } from "../booklet/preview.ts";
+import { EMPTY, isPrinted, Layout, SECTIONS } from "../booklet/sections.ts";
+import { COLORS, PATTERNS } from "../patterns/data.ts";
+import { bookOutfit } from "../patterns/outfits.ts";
+import { lookOf } from "../patterns/theme.ts";
+import { PLACED } from "../scenes/places.ts";
+import PLAIN from "../scenes/plain.ts";
+import { SCENES } from "../scenes/scenes.ts";
+import ULTIMATE from "../scenes/ultimate.ts";
+import { cutTo, polygonOf, uncovered } from "../wearing/flood.ts";
 import { faintIn } from "./reads.ts";
 
 /** The book without any pattern of one's own. */

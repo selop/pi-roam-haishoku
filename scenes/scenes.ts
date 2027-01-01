@@ -1,9 +1,9 @@
 // The pages of Pi Roam the booklet shows, and which pattern is shown on which: the more colours, the more parts the
-// page has to wear them (theme.ts). They were recorded (scene/record.js); the server keeps them, and a page asks for one
+// page has to wear them (theme.ts). They were recorded (scenes/record.js); the server keeps them, and a page asks for one
 // as the booklet needs it.
 
 import { arr, method, obj, oneOf, Server, str } from "@earendil-works/pi-roam/v1";
-import { colorsPlugin } from "./plugin.ts";
+import { colorsPlugin } from "../plugin.ts";
 
 /** Every scene, and how wide its window is laid out: a page of many parts needs room, one of few has larger words. */
 export const SCENES = {

@@ -1,4 +1,4 @@
-// Records pages of a Pi Roam as the scenes the booklet shows (scene/plain.ts, scene/ultimate.ts): the markup of each
+// Records pages of a Pi Roam as the scenes the booklet shows (scenes/plain.ts, scenes/ultimate.ts): the markup of each
 // without what isn't seen, and the style rules that match in any of them. Run it in the page of a throwaway Pi whose
 // projects, chats and people are made up, at least 768 px wide, wearing no pattern. See
 // docs/development.md, "The scenes".
@@ -151,7 +151,7 @@ async function scenes(pages) {
 		css: pruned(css, markups.map(([, markup]) => markup).join("")),
 	};
 	return [
-		"// Pages of a throwaway Pi Roam, all they show made up: recorded by scene/record.js, not edited.",
+		"// Pages of a throwaway Pi Roam, all they show made up: recorded by scenes/record.js, not edited.",
 		"",
 		"// biome-ignore format: a line for each part",
 		"export default {",

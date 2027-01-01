@@ -1,16 +1,16 @@
 // The colours of a person's own patterns on the open pages, a field for each, over the buttons below the book. What is
-// picked shows at once, on the book's page and on the page around it if that wears the pattern (mine.ts).
+// picked shows at once, on the book's page and on the page around it if that wears the pattern (own.web.ts).
 
 import { AddIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import styles from "./book.module.css";
-import type { Pointed } from "./booklet.ts";
-import { apart, fitting, hexOf, roomFor } from "./custom.ts";
-import { messages } from "./messages.ts";
-import { FEWEST } from "./own.ts";
-import { isPrinted, type Page } from "./sections.ts";
-import { groundsOf, ORDER, type Outfit } from "./theme.ts";
-import { useScheme } from "./wearing.ts";
+import type { Pointed } from "../booklet/booklet.ts";
+import { isPrinted, type Page } from "../booklet/sections.ts";
+import { messages } from "../messages.ts";
+import { apart, fitting, hexOf, roomFor } from "../patterns/outfits.ts";
+import { FEWEST } from "../patterns/own.ts";
+import { groundsOf, ORDER, type Outfit } from "../patterns/theme.ts";
+import { useScheme } from "../wearing/wearing.ts";
+import styles from "./dialog.module.css";
 
 /** From how far apart on the page's colour is said to be another than the one picked (`apart`). */
 const PLAINLY = 0.1;

@@ -1,5 +1,5 @@
 import { int } from "@earendil-works/pi-roam/v1";
-import { colorsPlugin } from "./plugin.ts";
+import { colorsPlugin } from "../plugin.ts";
 
 /**
  * The number of the pattern the person's pages wear, on all their devices: one of the book, or one of their own (own.ts),

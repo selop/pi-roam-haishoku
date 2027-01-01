@@ -1,4 +1,4 @@
-// Where the parts a pattern dresses are on the recorded scenes, for scene/places.ts: run it in a browser's console with
+// Where the parts a pattern dresses are on the recorded scenes, for scenes/places.ts: run it in a browser's console with
 // what a scene file exports, the style sheet of any pattern of seven colours (`styleOf`), the widths of the scenes
 // (`SCENES`), their height for that (`TALL`) and the selectors of the parts (`PLACES`). See
 // docs/development.md, "The scenes".

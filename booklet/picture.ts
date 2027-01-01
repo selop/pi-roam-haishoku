@@ -3,8 +3,8 @@
 // own: it runs no script, asks for nothing, and shares no style with the page. So its fonts have to be in it.
 
 import type { Ctx } from "@earendil-works/pi-roam/v1";
-import { SCENES, type SceneName, Scenes, TALL } from "./scenes.ts";
-import { type Outfit, type Scheme, styleOf } from "./theme.ts";
+import { type Outfit, type Scheme, styleOf } from "../patterns/theme.ts";
+import { SCENES, type SceneName, Scenes, TALL } from "../scenes/scenes.ts";
 
 const escaped = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 

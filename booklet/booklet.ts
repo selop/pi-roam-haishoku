@@ -1,12 +1,12 @@
 // The booklet in three.js: two stacks of pages on a cover, the leaves that turn between them, and what a pointer does
 // with them. A press on a pattern wears it, one beside it turns the leaf, and a leaf can be dragged over. It draws only
-// while something moves. The page around it (book.tsx) has the same things as buttons.
+// while something moves. The page around it (dialog.tsx) has the same things as buttons.
 
 import * as THREE from "three";
-import { bookOutfit } from "./custom.ts";
-import type { Chip } from "./flight.ts";
-import { clamp, glide, type Point } from "./flood.ts";
-import { Glow } from "./hint.ts";
+import { bookOutfit } from "../patterns/outfits.ts";
+import type { Chip } from "../wearing/flight.ts";
+import { clamp, glide, type Point } from "../wearing/flood.ts";
+import { Glow } from "../wearing/hint.ts";
 import { COLUMNS, type Curve, curveOf, LEAF, THICK } from "./leaf.ts";
 import {
 	BOARD,

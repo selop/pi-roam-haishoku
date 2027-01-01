@@ -15,15 +15,15 @@ import {
 import { messages as chrome, TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { modalRouteView, openModalRoute, useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { type PreferenceControlProps, preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
-import styles from "./book.module.css";
-import { Book } from "./book.tsx";
+import { isPrinted, letterOf } from "./booklet/sections.ts";
+import styles from "./dialog/dialog.module.css";
+import { Book } from "./dialog/dialog.tsx";
+import { useOrigin } from "./dialog/origin.ts";
 import { messages } from "./messages.ts";
-import { outfitOf, useMine } from "./mine.ts";
-import { useOrigin } from "./origin.ts";
+import { outfitOf, useMine } from "./patterns/own.web.ts";
 import { colorsPlugin } from "./plugin.ts";
-import { Worn } from "./preferences.ts";
-import { isPrinted, letterOf } from "./sections.ts";
-import { useWorn, WearingHold } from "./wearing.ts";
+import { Worn } from "./wearing/preferences.ts";
+import { useWorn, WearingHold } from "./wearing/wearing.ts";
 
 const BookRoute = plugin("selop.color-combinations").modalRoute("book");
 

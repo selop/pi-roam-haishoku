@@ -16,21 +16,21 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
 import { type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import styles from "./book.module.css";
-import { Booklet, type Edge, type Pointed } from "./booklet.ts";
-import { copyOf, namesOf, startOf } from "./custom.ts";
+import { Booklet, type Edge, type Pointed } from "../booklet/booklet.ts";
+import { EMPTY, isPrinted, Layout, type Page } from "../booklet/sections.ts";
+import { messages } from "../messages.ts";
+import { copyOf, namesOf, startOf } from "../patterns/outfits.ts";
+import { LIMIT } from "../patterns/own.ts";
+import { useMaking, useMine } from "../patterns/own.web.ts";
+import type { Chip } from "../wearing/flight.ts";
+import { PageHint } from "../wearing/hint.ts";
+import { lessMotion, settled, useScheme, useWearing, useWorn } from "../wearing/wearing.ts";
+import styles from "./dialog.module.css";
 import { Editors } from "./editor.tsx";
-import type { Chip } from "./flight.ts";
-import { PageHint } from "./hint.ts";
 import { keepAboveKeyboard } from "./keyboard.ts";
 import { leave } from "./leave.ts";
-import { messages } from "./messages.ts";
-import { useMaking, useMine } from "./mine.ts";
 import { takeOrigin } from "./origin.ts";
-import { LIMIT } from "./own.ts";
 import { handPressesOn } from "./press.ts";
-import { EMPTY, isPrinted, Layout, type Page } from "./sections.ts";
-import { lessMotion, settled, useScheme, useWearing, useWorn } from "./wearing.ts";
 
 /** Where the colours lie that `button` shows. */
 const chipsIn = (button: HTMLElement): readonly Chip[] =>

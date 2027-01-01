@@ -10,11 +10,11 @@ import { setTimeout } from "node:timers/promises";
 import { type Ctx, BACKGROUND_CONTEXT as context, type PiRoamPrincipal, until } from "@earendil-works/pi-roam/v1";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { bookOutfit } from "../custom.ts";
-import { OwnPatterns } from "../own.ts";
-import { Worn } from "../preferences.ts";
-import { Layout } from "../sections.ts";
-import { groundsOf, lookOf, PLACES } from "../theme.ts";
+import { Layout } from "../booklet/sections.ts";
+import { bookOutfit } from "../patterns/outfits.ts";
+import { OwnPatterns } from "../patterns/own.ts";
+import { groundsOf, lookOf, PLACES } from "../patterns/theme.ts";
+import { Worn } from "../wearing/preferences.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const made = await mkdtemp(join(tmpdir(), "color-combinations-"));
