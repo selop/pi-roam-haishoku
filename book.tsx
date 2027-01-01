@@ -15,7 +15,7 @@ import {
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
-import { type MouseEvent, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import styles from "./book.module.css";
 import { Booklet, type Edge, type Pointed } from "./booklet.ts";
 import { copyOf, namesOf, startOf } from "./custom.ts";
@@ -107,6 +107,19 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	const room = useRef<HTMLDivElement>(null);
 	const controls = useRef<HTMLDivElement>(null);
 	const [opening, setOpening] = useState(() => layout.openingOf(worn));
+	/** The opening whose fields are shown: many at once would hold up the leaf that sets off. */
+	const [fieldsAt, setFieldsAt] = useState(opening);
+	const openAt = (at: number) => {
+		setOpening(at);
+		startTransition(() => setFieldsAt(at));
+	};
+	// Laid out anew, the book stays open where it is: at once, so that no field is lost that is in use.
+	const [laid, setLaid] = useState(layout);
+	if (laid !== layout) {
+		setLaid(layout);
+		setOpening(layout.openingAfter(laid, opening));
+		setFieldsAt(layout.openingAfter(laid, fieldsAt));
+	}
 	const [picture, setPicture] = useState(true);
 	const [place, setPlace] = useState<ReturnType<typeof placeOf>>();
 	/** Wears `pattern`; once the page does, the book comes again if it had stepped back. */
@@ -129,11 +142,11 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			onLift: () => booklet.current?.stepBack(true),
 		});
 	};
-	/** The pattern just made, to be turned to once the book has its page. */
-	const made = useRef<number>(undefined);
-	const make = async (start: Parameters<typeof making.make>[0]) => {
-		made.current = await making.make(start);
-		turnToMade.current();
+	/** The pattern just made. */
+	const [made, setMade] = useState<number>();
+	const make = async (from: Parameters<typeof making.make>[0]) => {
+		const pattern = await making.make(from);
+		if (pattern !== undefined) setMade(pattern);
 	};
 	const start = () => {
 		const own = mine.find(({ pattern }) => pattern === worn);
@@ -167,9 +180,9 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 		booklet.current?.showColor(pointed?.pattern, pointed?.at);
 	};
 	useEffect(() => () => hint.current?.stop(), []);
-	const now = useRef({ opening, layout, worn, scheme, blank, press, point });
+	const now = useRef({ opening, openAt, layout, worn, scheme, blank, press, point });
 	useLayoutEffect(() => {
-		now.current = { opening, layout, worn, scheme, blank, press, point };
+		now.current = { opening, openAt, layout, worn, scheme, blank, press, point };
 	});
 
 	useLayoutEffect(() => {
@@ -178,11 +191,11 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	useEffect(() => handPressesOn(dialog.current!, () => canvas.current), []);
 
 	useEffect(() => {
-		const { opening: at, press: _press, point: _point, ...dress } = now.current;
+		const { opening: at, press: _press, point: _point, openAt: _openAt, ...dress } = now.current;
 		try {
 			const book = new Booklet(canvas.current!, dress, lessMotion(), {
 				ask: (call) => host.root(call, BACKGROUND_CONTEXT),
-				onOpening: setOpening,
+				onOpening: (at) => now.current.openAt(at),
 				onColor: (pointed) => now.current.point(pointed),
 				onPattern: (pattern, chips) => now.current.press(pattern, chips),
 				onFit: (edge) => setPlace(placeOf(edge, room.current!, controls.current!)),
@@ -211,12 +224,7 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 	}, [worn, scheme]);
 
 	// Colours that change are followed at once.
-	const before = useRef(layout);
-	useLayoutEffect(() => {
-		booklet.current?.lay(layout, blank);
-		setOpening((at) => (before.current === layout ? at : layout.openingAfter(before.current, at)));
-		before.current = layout;
-	}, [layout, blank]);
+	useLayoutEffect(() => booklet.current?.lay(layout, blank), [layout, blank]);
 
 	const section = layout.sectionAt(opening);
 	useEffect(() => {
@@ -228,21 +236,17 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 
 	const turnTo = (to: number) => {
 		const at = Math.min(layout.last, Math.max(0, to));
-		if (booklet.current === undefined) setOpening(at);
+		if (booklet.current === undefined) openAt(at);
 		else booklet.current.turnTo(at);
 	};
-	const turnToMade = useRef(() => {});
+	/** The one of them last turned to, as soon as the book has its page. */
+	const turned = useRef<number>(undefined);
 	useEffect(() => {
-		turnToMade.current = () => {
-			if (made.current === undefined || layout.pageOf(made.current) === undefined) return;
-			turnTo(layout.openingOf(made.current));
-			made.current = undefined;
-		};
-		turnToMade.current();
+		if (made === undefined || made === turned.current || layout.pageOf(made) === undefined) return;
+		turned.current = made;
+		turnTo(layout.openingOf(made));
 	});
 	const pages = layout.pagesOf(opening);
-	// Many fields at once would hold up the leaf that sets off.
-	const fields = layout.pagesOf(useDeferredValue(opening));
 
 	const wornColors = layout.pageOf(worn)?.outfit?.colors ?? [];
 
@@ -324,13 +328,12 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 			</div>
 			<div className={styles.foot}>
 				<Editors
-					// Another page is another choice of what to change.
-					key={fields.map(({ pattern }) => pattern).join()}
+					made={made}
 					onChange={making.change}
 					onPoint={pointBelow}
 					onRemove={remove}
 					onRest={making.save}
-					pages={fields}
+					pages={layout.pagesOf(fieldsAt)}
 					worn={worn}
 				/>
 				<ErrorLine text={error ?? making.error} />

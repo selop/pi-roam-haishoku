@@ -67,6 +67,7 @@ export function useMaking() {
 		const ownIn = (ctx: Ctx) => ctx.get(OwnPatterns, {});
 		const call = <T>(work: (own: Own, ctx: Ctx) => Promise<T>) =>
 			overlap(() => host.root(async (ctx) => work(await ownIn(ctx), ctx), BACKGROUND_CONTEXT));
+		let makes = false;
 		let resting: { readonly pattern: number; readonly timer: ReturnType<typeof setTimeout> } | undefined;
 
 		const save = async () => {
@@ -83,9 +84,12 @@ export function useMaking() {
 			show();
 		};
 		return {
-			/** Keeps a new one; answers its number, or none where it was refused. */
+			/** Keeps a new one; answers its number, or none where it was refused or pressed twice. */
 			make: async ({ colors, like }: Start): Promise<number | undefined> => {
+				if (makes) return undefined;
+				makes = true;
 				const made = await call((own, ctx) => own.make({ colors: [...colors], like }, ctx));
+				makes = false;
 				return made.kind === "done" ? made.value : undefined;
 			},
 			/** Gives `pattern` other colours, here at once. */

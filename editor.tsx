@@ -27,11 +27,13 @@ type EditorEvents = {
 export function Editors({
 	pages,
 	worn,
+	made,
 	...events
-}: EditorEvents & { readonly pages: readonly Page[]; readonly worn: number }) {
+}: EditorEvents & { readonly pages: readonly Page[]; readonly worn: number; readonly made: number | undefined }) {
 	const { t } = useMessages(messages);
 	const own = pages.filter(({ pattern, outfit }) => outfit !== undefined && !isPrinted(pattern));
 	const [picked, setPicked] = useState<number>();
+	useEffect(() => setPicked(made), [made]);
 	const shown = own.find(({ pattern }) => pattern === picked) ?? own.at(-1);
 	if (shown === undefined) return null;
 	return (
@@ -42,6 +44,7 @@ export function Editors({
 					className={styles.editor}
 					data-shown={pattern === shown.pattern}
 					key={pattern}
+					onFocus={() => setPicked(pattern)}
 				>
 					{own.length > 1 ? (
 						<div className={styles.which}>

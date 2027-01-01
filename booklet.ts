@@ -615,17 +615,22 @@ export class Booklet {
 		const { layout: before, blank: said } = this.#dress;
 		if (layout === before && blank === said) return;
 		this.#dress = { ...this.#dress, layout, blank };
-		if (layout.last !== before.last) {
+		const opening = layout.openingAfter(before, this.#opening);
+		const moved = layout.last !== before.last || opening !== this.#opening;
+		if (moved) {
 			this.#dropLifted();
+			// A leaf in the hand, too, was between openings that may be others now.
+			if (this.#press?.turn !== undefined) this.#press = undefined;
+			this.#canvas.style.cursor = "";
 			this.#land();
 			this.#then = layout.openingAfter(before, this.#then);
-			this.#opening = layout.openingAfter(before, this.#opening);
+			this.#opening = opening;
 		}
 		const risen = this.#chips && layout.pageOf(this.#chips.pattern);
 		if (risen === undefined || shownOn(risen) !== shownOn(this.#chips!.spot)) this.#dropChips();
 		const shown = this.#shown();
 		for (const print of this.#prints.values()) if (!shown.has(print) && this.#isOld(print)) this.#drop(print);
-		if (layout.last !== before.last) this.#show();
+		if (moved) this.#show();
 		this.#rests = performance.now() + RESTS;
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => void this.#picture(), RESTS);

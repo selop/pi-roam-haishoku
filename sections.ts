@@ -191,6 +191,10 @@ export class Layout {
 
 	/** Where a book open at `opening` is open after it was laid out as `before`: on the same pages, if they are still there. */
 	openingAfter(before: Layout, opening: number): number {
+		const there = before
+			.pagesOf(opening)
+			.find(({ pattern }) => pattern !== EMPTY && this.pageOf(pattern) !== undefined);
+		if (there !== undefined) return this.openingOf(there.pattern);
 		return opening === before.last ? this.last : Math.min(opening, this.last - 1);
 	}
 

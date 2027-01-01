@@ -271,6 +271,20 @@ it("keeps a page's old print until the new one has come up, and no longer", () =
 	assert.deepEqual(gone.toSorted(), ["picture", "sealed", "shapes"]);
 });
 
+it("stays open on a pattern of one's own when an earlier one goes", () => {
+	const own = ["A", "B", "C"].map((_, at) => ({
+		pattern: 1_800_000_000_000 + at,
+		colors: ["#000000", "#808080", "#ffffff"],
+		like: 0,
+	}));
+	const before = new Layout(own);
+	const after = new Layout(own.slice(1));
+	assert.equal(after.last, before.last);
+	const open = before.openingOf(own[2]!.pattern);
+	assert.equal(after.openingAfter(before, open), after.openingOf(own[2]!.pattern));
+	assert.notEqual(after.openingAfter(before, open), open);
+});
+
 it("has one's own patterns behind the others, and always an empty page for one more", () => {
 	const own = (count: number) =>
 		new Layout(
