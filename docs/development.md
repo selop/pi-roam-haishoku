@@ -21,6 +21,8 @@ What the code can't say:
 - The booklet keeps the manner of a small Japanese color book, but reproduces none of the printed book's pages or
   pictures. Keep it so.
 
+The picture in the README is a recording of a throwaway Pi with made-up content, 1200 × 750, 25 frames a second.
+
 ## The color data
 
 Numbers, colors and names in `data.ts` are those Shikifu Codex transcribed from the printed book (配色事典 応用編,
