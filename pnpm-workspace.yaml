@@ -1,0 +1,2 @@
+# Hoisted, as the types of react and elanor-react come by way of @earendil-works/pi-roam and aren't found otherwise.
+nodeLinker: hoisted

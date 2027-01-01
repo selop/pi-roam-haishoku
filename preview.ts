@@ -78,9 +78,10 @@ export function drawPreview(
 	};
 	/** A bar where a word is, around the line `middle`. */
 	const word = (color: string, left: number, middle: number, w: number) => {
-		pen.globalAlpha = WORDS;
+		const faint = pen.globalAlpha;
+		pen.globalAlpha = faint * WORDS;
 		box(color, left, middle - 4, w, 8, 1);
-		pen.globalAlpha = 1;
+		pen.globalAlpha = faint;
 	};
 	const placesOf = (part: keyof typeof placed) =>
 		(placed[part] ?? []).map(
