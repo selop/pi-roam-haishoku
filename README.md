@@ -1,3 +1,5 @@
+[![Find it on RoamHub](https://roamhub.dev/badge.svg)](https://roamhub.dev/p/selop/pi-roam-haishoku)
+
 # Color combinations
 
 A small 3D booklet that dresses Pi Roam in one of 233 color patterns.
