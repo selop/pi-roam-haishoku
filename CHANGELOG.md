@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.1] - 2027-01-02
 
 - Fixed: a press in the booklet wears the pattern it shows, also after you turned it with a key while holding a page.
 
