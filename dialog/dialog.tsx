@@ -209,8 +209,9 @@ function OpenBook({ close }: Pick<ModalRouteProps, "close">) {
 				booklet.current = undefined;
 				book.dispose();
 			};
-		} catch {
-			// No WebGL here: the buttons do without the picture.
+		} catch (error) {
+			// Most likely no WebGL here: the buttons do without the picture.
+			console.warn(error);
 			setPicture(false);
 		}
 	}, [host]);

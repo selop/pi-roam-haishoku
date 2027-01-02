@@ -98,9 +98,10 @@ const leadOf = (pattern: number): string => lookOf(bookOutfit(pattern)!, "light"
 const pagesAt = (opening: number) => new Layout([]).pagesOf(opening).map(({ pattern }) => pattern);
 
 // What a page is asked: the patterns of the opening its book is at, whether the person's pattern is known to be this one,
-// and whether nothing flies any more.
+// whether the button that deletes one of their own asks if they are sure, and whether nothing flies any more.
 const SHOWN = `[...document.querySelectorAll('[aria-label^="Wear pattern"]')].map((one) => parseInt(one.ariaLabel.slice(13)))`;
 const wornIs = (pattern: number) => `document.querySelector('${button(pattern)}')?.ariaPressed === "true"`;
+const SURE = `document.querySelector("dialog [data-sure]")?.dataset.sure === "true"`;
 const LANDED = "document.documentElement.dataset.wearing === undefined";
 
 /** A page with the plugin and some more; for one who wants it `still` nothing flies. */
@@ -122,6 +123,12 @@ async function opened(t: TestContext, { still = false, plugins = [] as readonly 
 	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: WATCH });
 	const mouse = (type: string, { x, y }: Point, buttons = 0) =>
 		browser.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+	const hold = async (from: Point, to: Point) => {
+		await mouse("mouseMoved", from);
+		await mouse("mousePressed", from, 1);
+		for (const share of [0.1, 0.4, 0.7, 1])
+			await mouse("mouseMoved", { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }, 1);
+	};
 	/** Runs `work` as the person on another device. */
 	const elsewhere = <T>(work: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> => client.root(work, context);
 	let moves = 0;
@@ -150,11 +157,11 @@ async function opened(t: TestContext, { still = false, plugins = [] as readonly 
 			await mouse("mousePressed", point, 1);
 			await mouse("mouseReleased", point);
 		},
+		/** Presses at `from` and moves to `to`, where the button stays down until `release`. */
+		hold,
+		release: (at: Point) => mouse("mouseReleased", at),
 		drag: async (from: Point, to: Point) => {
-			await mouse("mouseMoved", from);
-			await mouse("mousePressed", from, 1);
-			for (const share of [0.1, 0.4, 0.7, 1])
-				await mouse("mouseMoved", { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }, 1);
+			await hold(from, to);
 			await mouse("mouseReleased", to);
 		},
 		/** Fingers that came or moved, each at its place in the list; none: all are lifted. */
@@ -176,7 +183,7 @@ async function opened(t: TestContext, { still = false, plugins = [] as readonly 
 	};
 }
 
-it("keeps a color changed right before a reload, and of two quick changes the later one", LIMIT, async (t) => {
+it("keeps each change of a color, and deletes a pattern at the second press only", LIMIT, async (t) => {
 	const page = await opened(t, { still: true });
 	const { browser, elsewhere } = page;
 	const pattern = await elsewhere(async (ctx) =>
@@ -187,6 +194,7 @@ it("keeps a color changed right before a reload, and of two quick changes the la
 	const FIELD = `document.querySelector('dialog input[type="color"]')`;
 	const value = () => browser.evaluate<string>(`${FIELD}.value`);
 
+	// Right before a reload.
 	await browser.type('dialog input[type="text"]', "#12c48b");
 	assert.equal(await value(), "#12c48b");
 	await browser.reload();
@@ -206,11 +214,17 @@ it("keeps a color changed right before a reload, and of two quick changes the la
 	const kept = () =>
 		elsewhere(async (ctx) => {
 			const { patterns } = await ctx.get(OwnPatterns, {});
-			return (await until(patterns, () => true, ctx))[0]!.colors[0];
+			return until(patterns, () => true, ctx);
 		});
 	// A page that lost the second shows the first again.
-	await page.until(async () => (await value()) !== "#2211aa" || (await kept()) === "#2211aa");
+	await page.until(async () => (await value()) !== "#2211aa" || (await kept())[0]!.colors[0] === "#2211aa");
 	assert.equal(await value(), "#2211aa");
+
+	await page.press(await page.middleOf("dialog [data-sure]"));
+	await page.until(async () => (await kept()).length === 0 || (await browser.evaluate(SURE)));
+	assert.equal((await kept()).length, 1, "the first press only asks");
+	await page.press(await page.middleOf("dialog [data-sure]"));
+	await page.until(async () => (await kept()).length === 0);
 });
 
 it("wears the later of two patterns picked quickly, also when the first is saved after that", LIMIT, async (t) => {
@@ -294,8 +308,9 @@ it("turns a page pressed or dragged, and wears a pattern pressed in the book", L
 
 it("hears of a release outside the book, and turns a page with one finger", LIMIT, async (t) => {
 	const page = await opened(t);
+	const { browser } = page;
 	await page.openBook();
-	const { wide, pattern, other } = await lying(page);
+	const { wide, pattern, other, over } = await lying(page);
 	// Straight down, as a leaf would come along otherwise.
 	await page.drag(pattern, { ...pattern, y: (await page.middleOf("nav")).y });
 	assert.equal(await page.cursorAt(other), "pointer", "nothing is held any more");
@@ -307,6 +322,51 @@ it("hears of a release outside the book, and turns a page with one finger", LIMI
 	await page.fingers("touchMove", { x: pattern.x - wide * 1.4, y: pattern.y }, other);
 	await page.fingers("touchEnd");
 	assert.deepEqual(await page.turnedFrom(1), pagesAt(2));
+
+	// A leaf half turned lies down as the book is turned the other way: letting go of it turns nothing.
+	await over(pattern, "pointer");
+	// Far enough that it would fall over.
+	const far = { x: pattern.x - wide, y: pattern.y };
+	await page.hold(pattern, far);
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowLeft", code: "ArrowLeft" });
+	assert.deepEqual(await page.turnedFrom(2), pagesAt(1));
+	await page.release(far);
+	await over(pattern, "pointer");
+	assert.deepEqual(await browser.evaluate(SHOWN), pagesAt(1), "the buttons are those of the pages open");
+});
+
+it("shows a picture of Pi Roam on a page, in place of the shapes", LIMIT, async (t) => {
+	const page = await opened(t, { still: true });
+	const { browser } = page;
+	// The pictures wait, so that the page is seen without one first.
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: `{
+			const { decode } = HTMLImageElement.prototype;
+			window.pictures = [];
+			window.held = new Promise((go) => { window.showPictures = go; });
+			HTMLImageElement.prototype.decode = function () {
+				pictures.push(this);
+				return held.then(() => decode.call(this));
+			};
+		}`,
+	});
+	await page.openBook();
+	const { wide, pattern } = await lying(page);
+	// Aside, where the pointer raises no colors.
+	await page.cursorAt({ x: 5, y: 5 });
+	const clip = { x: pattern.x - wide / 4, y: pattern.y - wide / 4, width: wide / 2, height: wide / 2, scale: 1 };
+	const seen = async () => ((await browser.call("Page.captureScreenshot", { clip })) as { data: string }).data;
+	let shapes = await seen();
+	await page.until(async () => {
+		const before = shapes;
+		await setTimeout(200);
+		shapes = await seen();
+		return shapes === before;
+	});
+	await browser.wait("pictures.length > 0");
+	assert.equal(await seen(), shapes, "nothing else changes the page");
+	await browser.evaluate("showPictures()");
+	await page.until(async () => (await seen()) !== shapes);
 });
 
 it("finds each part of Pi Roam that a color is for, in a chat with its panes open", LIMIT, async (t) => {

@@ -621,9 +621,6 @@ export class Booklet {
 		const moved = layout.last !== before.last || opening !== this.#opening;
 		if (moved) {
 			this.#dropLifted();
-			// A leaf in the hand, too, was between openings that may be others now.
-			if (this.#press?.turn !== undefined) this.#press = undefined;
-			this.#canvas.style.cursor = "";
 			this.#land();
 			this.#then = layout.openingAfter(before, this.#then);
 			this.#opening = opening;
@@ -849,8 +846,10 @@ export class Booklet {
 		turn.leaf.dispose();
 	}
 
-	/** Every leaf in the air lies down at once. */
+	/** Every leaf in the air lies down at once, one in the hand too: letting go of it then turns nothing. */
 	#land() {
+		if (this.#press?.turn !== undefined) this.#press = undefined;
+		this.#canvas.style.cursor = "";
 		for (const turn of [...this.#turns]) this.#remove(turn);
 	}
 
