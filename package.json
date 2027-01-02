@@ -1,6 +1,6 @@
 {
 	"name": "selop-color-combinations",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Dresses Pi Roam in a pattern of Sanzo Wada's second dictionary of color combinations, picked from a 3D booklet.",
 	"keywords": [
 		"pi-roam-plugin",
