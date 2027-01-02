@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Fixed: a press in the booklet wears the pattern it shows, also after you turned it with a key while holding a page.
+
 ## [0.2.0] - 2027-01-02
 
 - See a pattern before you wear it: each page of the booklet shows Pi Roam in its pattern, light or dark as your theme is.
