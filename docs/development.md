@@ -13,6 +13,8 @@ pnpm test
 binary in `CHROMIUM_BIN`. It notices when Pi Roam renames a part of the page that a pattern dresses (`PLACES` in
 `patterns/theme.ts`), but not the names of Ultimate's.
 
+GitHub runs the check and the tests for each push to `main` and each pull request (`.github/workflows/check.yml`).
+
 ## Where things are
 
 At the root are the files Pi Roam loads by their names (`server.ts`, `web.tsx`, and `plugin.ts`, which makes the
